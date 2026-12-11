@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Sand &amp; Tide</title>
+<meta name="claude:search" content="Sand and Tide is a pixel-art falling-sand beach sandbox where you trickle sand into the tallest tower you can while the tide and waves grow stronger every cycle. You carry a limited bag of sand, refilled by shovelling up what your sand mines spew out until the tide drowns it, and a sponge soaks up water. Sea goblins crawl out of the water to wreck your sand mines until you squish them with boards and buckets. Wooden boards and buckets float in with the waves, more sand mines appear as you zoom out, your brush grows bigger each tide, and every two tides the sky limit rises so you can zoom out and build higher. It looks like a retro 16-bit beach scene in a chunky pixel game housing, in the spirit of Powder Toy style particle sandboxes and sandcastle games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen&display=swap" rel="stylesheet">
+<style>
+/* VOICE   sunny arcade sandbox: chunky, tactile, a little cheeky
+   IDEA    a handheld beach-game cartridge: the playfield sits in a plastic housing
+   PICTURE the live falling-sand beach itself, large, behind a camera that zooms out as you unlock height
+   COLOUR/TYPE ink-navy housing, sand gold, sea cyan, coral accent / Press Start 2P + Silkscreen
+   LAYOUT  stat strip on top, playfield in the middle, tool tray below; wraps on phones */
+:root{color-scheme:dark;--ink:#181425;--hull:#262b44;--hull2:#3a4466;--edge:#5a6988;--txt:#fff6d3;--mute:#c0cbdc;--gold:#feae34;--sun:#fee761;--sand:#ead4aa;--sea:#0099db;--cyan:#2ce8f5;--coral:#e43b44;--leaf:#3e8948}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--txt);font:14px/1.3 'Silkscreen','Courier New',monospace;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#hud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px 10px 10px;background:var(--hull);box-shadow:inset 0 -4px 0 var(--ink)}
+.logo{font:12px/1.3 'Press Start 2P',monospace;color:var(--sun);text-shadow:2px 2px 0 #be4a2f,3px 3px 0 var(--ink);padding:0 8px 0 2px;white-space:nowrap}
+.logo span{color:var(--cyan);text-shadow:2px 2px 0 #124e89,3px 3px 0 var(--ink)}
+.stat{display:flex;align-items:center;gap:6px;background:var(--ink);padding:4px 8px;min-height:34px;box-shadow:0 0 0 2px var(--hull2);white-space:nowrap}
+.stat b{font-weight:400;font-size:16px;color:var(--txt)}
+.lab{color:var(--mute);font-size:13px}
+.ico{width:24px;height:24px;image-rendering:pixelated;flex:none}
+.bar{width:64px;height:12px;background:var(--hull2);position:relative;box-shadow:inset 0 0 0 2px #0e0c18;flex:none}
+.bar i{position:absolute;left:2px;top:2px;bottom:2px;width:0;background:var(--sand)}
+.bar.gold i{background:var(--gold)}.bar.sea i{background:var(--sea)}
+.tag{font-size:13px;padding:1px 5px;background:var(--hull2);color:var(--txt)}
+#hNow,#hBest,#sandTxt{display:inline-block;min-width:4ch;text-align:right}#sandCap{display:inline-block;min-width:5ch}#redTxt{display:inline-block;min-width:7ch;color:#ff6b6b}#tideTxt{display:inline-block;min-width:13ch}#mineTag{display:inline-block;min-width:16ch;text-align:center}#limNext{display:inline-block;min-width:12ch;text-align:center}#goalTxt{display:inline-block;min-width:9ch}#driftTxt{display:inline-block;min-width:2ch;text-align:right}#waveTxt{display:inline-block;min-width:8ch;text-align:center}#limTxt,#tideNum{display:inline-block;min-width:2ch;text-align:right}
+#stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:12px;background:repeating-linear-gradient(45deg,#1d1a30 0 6px,#181425 6px 12px)}
+#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-action:none;box-shadow:0 0 0 4px var(--ink),0 0 0 8px var(--hull2),8px 8px 0 8px #0b0a14}
+#toasts{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:min(92%,580px);z-index:5}
+.toast{background:var(--ink);padding:6px 12px;font-size:14px;text-align:center;box-shadow:0 0 0 2px var(--sun),5px 5px 0 2px #0b0a14;transition:opacity .4s,transform .4s}
+.toast.good{box-shadow:0 0 0 2px #63c74d,5px 5px 0 2px #0b0a14}
+.toast.warn{box-shadow:0 0 0 2px var(--coral),5px 5px 0 2px #0b0a14}
+.toast.tide{box-shadow:0 0 0 2px var(--cyan),5px 5px 0 2px #0b0a14}
+.toast.big{font:13px/1.6 'Press Start 2P',monospace;color:var(--sun);padding:10px 16px}
+.toast.out{opacity:0;transform:translateY(-8px)}
+#pausecover{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#pausecover[hidden]{display:none}
+#pausecover span{font:16px 'Press Start 2P',monospace;color:var(--sun);background:var(--ink);padding:14px 22px;box-shadow:0 0 0 3px var(--sun),6px 6px 0 3px #0b0a14}
+</style>
+<header id="hud">
+  <div class="logo">SAND <span>&amp; TIDE</span></div>
+  <div class="stat" title="Your tallest standing tower, and your record"><canvas class="ico" data-icon="tower"></canvas><b id="hNow">0.0</b><span class="lab">m &middot; best</span><b id="hBest">0.0</b><span class="lab">m</span></div>
+  <div class="stat" title="Hold your tower at this height to win boards and buckets"><span class="lab" id="goalTxt">Goal 4m</span><div class="bar gold"><i id="goalBar"></i></div></div>
+  <div class="stat" title="How high you may build. It rises every 2 tides, and then you can zoom out."><canvas class="ico" data-icon="sky"></canvas><span class="lab">Limit</span><b id="limTxt">11</b><span class="lab">m</span><span class="tag" id="limNext">up at tide 3</span></div>
+  <div class="stat" title="Sand in your bag. Pouring uses it; shovel up sand (your mine spews more) to refill it. The limit grows every tide."><canvas class="ico" data-icon="sand"></canvas><span class="lab">Sand</span><b id="sandTxt">300</b><span class="lab" id="sandCap">/300</span><span class="lab" id="redTxt"></span><div class="bar"><i id="sandBar"></i></div><span class="tag" id="mineTag">Mine on</span></div>
+  <div class="stat" title="Every few waves a board or a bucket floats in from the sea. Grab it, or shovel it into your bag."><canvas class="ico" data-icon="crate"></canvas><span class="lab">Drift in</span><b id="driftTxt">6</b><span class="lab">waves</span></div>
+  <div class="stat" title="Every tide comes in higher and its waves hit harder"><canvas class="ico" data-icon="wave"></canvas><span class="lab">Tide</span><b id="tideNum">1</b><div class="bar sea"><i id="tideBar"></i></div><span class="lab" id="tideTxt">Rising</span><span class="tag" id="waveTxt">Waves 1</span></div>
+</header>
+
+<main id="stage"><canvas id="game" width="384" height="216" aria-label="Beach sand and water simulation"></canvas><div id="toasts" aria-live="polite"></div><div id="pausecover" hidden><span>PAUSED</span></div></main>
+
+<style>
+#tray{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:10px 14px;padding:12px 10px;background:var(--hull);box-shadow:inset 0 4px 0 var(--ink)}
+.grp{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;justify-content:center}
+.btn{position:relative;background:var(--hull2);border:0;padding:6px 10px;min-height:44px;cursor:pointer;font-size:13px;color:var(--txt);box-shadow:inset -3px -3px 0 #262b44,inset 3px 3px 0 var(--edge),0 0 0 2px var(--ink)}
+.btn:hover{background:#45507a}
+.btn:active{box-shadow:inset 3px 3px 0 #262b44,inset -3px -3px 0 var(--edge),0 0 0 2px var(--ink)}
+.btn:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+.btn.on{background:var(--gold);color:var(--ink);box-shadow:inset -3px -3px 0 #f77622,inset 3px 3px 0 var(--sun),0 0 0 2px var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:78px;padding:6px 4px 5px}
+.cnt{position:absolute;top:-7px;right:-7px;font-style:normal;background:var(--coral);color:#fff;font-size:13px;line-height:1;padding:3px 5px;box-shadow:0 0 0 2px var(--ink)}
+.cnt.zero{background:var(--hull2);color:var(--mute)}
+.size{display:flex;align-items:center;gap:6px;background:var(--ink);padding:0 6px;box-shadow:0 0 0 2px var(--hull2)}
+.size b{min-width:24px;text-align:center;font-weight:400;font-size:16px}
+.size small{font-size:13px;color:var(--mute);white-space:nowrap}
+.sq{width:40px;padding:0;font-size:16px}
+@keyframes glow{0%,100%{box-shadow:inset -3px -3px 0 #262b44,inset 3px 3px 0 var(--edge),0 0 0 2px var(--ink),0 0 0 4px transparent}50%{box-shadow:inset -3px -3px 0 #262b44,inset 3px 3px 0 var(--edge),0 0 0 2px var(--ink),0 0 0 5px var(--cyan)}}
+.btn.glow{animation:glow 1s steps(2) infinite;background:#124e89}
+@media (max-width:700px){.logo,.tag{display:none}#hud{gap:6px;padding:6px}.stat .ico{width:20px;height:20px}.tool{width:50px}.tool span{display:none}.bar{width:40px}.stat{padding:3px 6px;min-height:30px}.size small{display:none}}
+</style>
+<footer id="tray">
+  <div class="grp" id="tools">
+    <button class="btn tool on" data-tool="sand" title="Trickle sand (1)"><canvas class="ico" data-icon="sand"></canvas><span>1 Sand</span></button>
+    <button class="btn tool" data-tool="dig" title="Scoop sand into your bag so you can pour it again (2 or right-click). It leaves water alone; use the Sponge for that."><canvas class="ico" data-icon="shovel"></canvas><span>2 Shovel</span></button>
+    <button class="btn tool" data-tool="sponge" title="Soak up water and dry out wet sand (3). Grows with your brush every tide."><canvas class="ico" data-icon="sponge"></canvas><span>3 Sponge</span></button>
+    <button class="btn tool" data-tool="grab" title="Drag boards and buckets, or pick up a sand mine and put it down somewhere else (4, or Shift-drag)"><canvas class="ico" data-icon="grab"></canvas><span>4 Grab</span></button>
+  </div>
+  <div class="grp">
+    <div class="size" title="Brush size for sand, shovel and sponge (mouse wheel or [ ]). Bigger sizes unlock every tide."><button class="btn sq" id="bMinus" aria-label="Smaller brush">-</button><b id="bSize">2</b><button class="btn sq" id="bPlus" aria-label="Bigger brush">+</button><small id="bMax">max 2</small></div>
+  </div>
+  <div class="grp">
+    <div class="size" title="Zoom in (- or X), zoom out to see unlocked height (+ or Z)"><button class="btn sq" id="zIn" aria-label="Zoom in">-</button><small>view</small><b id="zTxt">1/1</b><button class="btn sq" id="zOut" aria-label="Zoom out">+</button></div>
+    <button class="btn" id="bPause" title="Pause (Space)">Pause</button>
+    <button class="btn sq" id="bHelp" aria-label="How to play">?</button>
+    <button class="btn" id="bNew" title="Start a new beach">New beach</button>
+  </div>
+</footer>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(24,20,37,.8)}
+.modal[hidden]{display:none}
+.win{background:var(--hull);width:min(600px,100%);max-height:100%;overflow:auto;padding:22px;box-shadow:0 0 0 4px var(--ink),inset 0 0 0 3px var(--edge),10px 10px 0 4px #0b0a14;touch-action:auto}
+.win h2{font:18px/1.4 'Press Start 2P',monospace;color:var(--sun);margin:0 0 14px;text-shadow:3px 3px 0 #be4a2f}
+.win p,.win li{font-size:14px;line-height:1.55}
+.win ul{padding-left:18px;margin:10px 0}
+.win li{margin-bottom:4px}
+.win li b{color:var(--sun);font-weight:400}
+.keys{color:var(--mute);font-size:13px}
+.acts{display:flex;gap:12px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+</style>
+<div class="modal" id="help">
+  <div class="win" role="dialog" aria-labelledby="helpT">
+    <h2 id="helpT">Sand &amp; Tide</h2>
+    <p>Build the tallest tower you can before the sea takes it. The tide rolls in every 52 seconds, a little higher each time, and its waves hit harder.</p>
+    <ul>
+      <li><b>Sand trickles out</b> of your bag a few grains at a time. Every tide unlocks a bigger brush that pours faster.</li>
+      <li>Your bag only holds so much sand, and the limit grows every tide. Your <b>sand mine</b> shoots fresh sand out of its chimney and across the beach: <b>Shovel</b> it up (or dig the beach) and pour it higher.</li>
+      <li>If the tide covers a mine it can't breathe and stops making sand. Pick it up with <b>Grab</b> and put it on higher beach (never on top of sand: 0m or lower). Dig the sand out from under a mine and it sinks. Every 2 zoom levels you'll spot another mine in the new land.</li>
+      <li>The <b>Sponge</b> slowly soaks up water and dries soaked sand. It grows with your brush.</li>
+      <li>Damp sand holds. Soaked sand slumps and the current carries it off. Sand open to the air slowly dries (it turns pale), the drying creeps inward through the grains next to it, and dry sand crumbles.</li>
+      <li><b>Boards and buckets wash in</b> with the waves every few waves. Grab them and drag them into place. Height goals bring extra ones.</li>
+      <li>Boards and buckets block water, but the sea shoves them hard. Bury them in sand to anchor them.</li>
+      <li><b>Sea goblins</b> crawl out of the water, climb over your walls and wreck your sand mines. A mine under attack makes no sand. Squish goblins by dropping or dragging a board or bucket onto them: they burst into red sand you can shovel up and build with.</li>
+      <li>Once every 6 tides a <b>rain shower</b> soaks everything from above.</li>
+      <li>Every 3 tides a <b>goblin warship</b> sails in. Its battering ram smashes through sand and shoves boards aside, and when it runs aground 3 goblins leap off. Then the empty ship is yours: grab it and use it like a heavy plank.</li>
+      <li><b>Tunnel goblins</b> burrow under the beach toward your sand mines. Their tunnels cave in behind them and everything above sinks a little. Dig them out with the shovel, flood their tunnel, or drop something on them.</li>
+      <li>At view 6 an <b>Enemy spotted</b> arrow appears: click it (or press &rarr;) to pan across the sea to the <b>goblin castle</b>. Its three trebuchets lob rocks at your tower and its wave machine drives the waves. Spotting it raises the sky limit to 60m. Squish the trebuchet goblin and another climbs up the ladder. Squish the goblin cranking the wave machine out at sea and the tide can't rise until another one swims out to it. Goblins march out of the castle gate, and the castle is tough: it takes a lot of heavy drops. To destroy the castle, drag a board, bucket or boat onto the arrow to carry it over, then drop it on the castle. You can't dig in goblin land.</li>
+      <li>Your highest board flies a flag once it has stayed on top for 5 seconds.</li>
+      <li>Every 2 tides the <b>sky limit</b> rises. Zoom out to see the new space and build higher.</li>
+    </ul>
+    <p class="keys">Hold left: use tool &middot; Right-click: shovel &middot; Wheel or [ ]: brush &middot; 1-4: tools &middot; Q/E, mouse wheel or hold right-click: spin what you're holding (R: quarter turn) &middot; + / -: zoom out / in &middot; Space: pause</p>
+    <div class="acts"><button class="btn on" id="bStart">Start building</button></div>
+  </div>
+</div>
+<div class="modal" id="confirm" hidden>
+  <div class="win" role="dialog" aria-labelledby="confT">
+    <h2 id="confT">New beach?</h2>
+    <p>Your tower, items and unlocks go back to the start. Your record stays.</p>
+    <div class="acts"><button class="btn" id="bKeep">Keep playing</button><button class="btn on" id="bReset">Wipe the beach</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+{
+// ================= world and physics (from the original Sand & Tide) =================
+const YO=156,HOME=384,W=704,H=216+YO,N=W*H,SEA_R=480,OVW=640,TOP=Math.max(0,OVW*9/16-H),AIR=0,SAND=1,WATER=2,GROUND=3,WOOD=4,BUCKET=5,MINE=6,GOB=7;   // GOB: goblin village stone
+const mat=new Uint8Array(N),wet=new Uint8Array(N),pack=new Uint8Array(N),shade=new Uint8Array(N),stamp=new Uint32Array(N),owner=new Int32Array(N),floor=new Int16Array(W);
+const pore=new Uint8Array(N),poreNext=new Uint8Array(N);
+const blood=new Uint8Array(N),playerSand=new Uint8Array(N),waterVX=new Int8Array(N),waterVY=new Int8Array(N),mom=new Uint8Array(N);
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rgb=(r,g,b)=>(255<<24)|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255);
+let seed=0x9e3779b9;function rnd(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;}
+const ANGLES=72,TAU=Math.PI*2,TIDE_PERIOD=52,STEP=1/60,DRIFT_EVERY=6;   // waves between washed-in boards/buckets
+const goals=[4,8,12,16,20,24,28];
+const VIEWS=[192,224,256,288,336,384];          // camera widths: each height unlock lets you zoom out one step
+const BRUSHES=[2,3,4,5,6,8,10,12,15];          // one bigger brush per tide
+const TOOLS=['sand','dig','sponge','grab'];
+const PUSH=2,SPEW_EVERY=10;
+const CASTLE={cx:576,base:160+YO-100,tall:94,flagX:0,flagY:0};          // the goblin castle stands on a dune on the far beach                      // water force multiplier; ticks per grain from the sand mine
+const BAG0=300,BAG_STEP=150;                    // sand bag: limit grows every tide
+const pointer={x:0,y:0,px:0,py:0,inside:false,down:false,right:false};
+const inv={board:1,bucket:1};
+const cam={z:0,w:VIEWS[0],target:VIEWS[0],pan:0,panT:0};
+let lostHint=false,spotted=false,arrowRect=null,hoverT=0,homeZ=0;
+const camL=()=>{const n=clamp(HOME+cam.pan*(W-HOME)-cam.w,0,W-cam.w),t=clamp((cam.w-VIEWS[VIEWS.length-1])/(OVW-VIEWS[VIEWS.length-1]),0,1);return n*(1-t)+(W-cam.w)*t;};   // the overview is panned 10% right
+const PANW=512,LIFT=20,camT=()=>H-cam.w*9/16-cam.pan*LIFT-clamp((cam.w-VIEWS[VIEWS.length-1])/(OVW-VIEWS[VIEWS.length-1]),0,1)*Math.max(0,H-OVW*9/16);   // camera top: panned to the castle, the view widens and lifts so the whole hilltop castle fits
+const viewW=z=>z>=VIEWS.length?OVW:VIEWS[z];   // one extra zoom step past the last height unlock shows both beaches   // the camera's left edge in world pixels (it pans right to the goblin beach)
+let frame=1,ticks=0,elapsed=0,best=0,height=0,peakX=-1,peakY=0,paused=false,tool='sand',bIdx=0,radius=BRUSHES[0],rotation=0,objects=[],nextId=1,prevFrame=0,acc=0,goalIndex=0,holdGoal=0,grabbed=null;
+const mines=[],bubbles=[];let carry=-1;
+let tideT=0,lastZone=-999,bag=BAG0/2,bagCap=BAG0,redBag=0,rainT=0,rainAt=0,waveNo=0,lastFull=-999,level=0,brushMax=0,waveLevel=0,lastCycle=1,wavePh=0,surgePrev=0,waveKick=0,waveCount=0,driftN=0,bonusDrift=0,lastWarn=-999;
+try{best=+localStorage.getItem('sandtide.best')||0}catch(e){}
+
+function tideAt(t){const cycle=Math.floor(t/TIDE_PERIOD)+1,p=(t%TIDE_PERIOD)/TIDE_PERIOD,a=(1-Math.cos(p*TAU))/2,amp=Math.min(120,22+(cycle-1)*4.5);return {p,a,y:Math.round(193+YO-amp*a),incoming:p<.5,cycle,wave:0};}
+const ceilY=(lv=level)=>spotted&&lv>=VIEWS.length-1?Math.max(1,floor[2]-300):Math.round(H-VIEWS[lv]*9/16)+6;   // spotting the castle raises the sky to 40m
+const limitM=(lv=level)=>{const x=Math.max(0,HOME-VIEWS[lv]+2);return Math.round((floor[x]-ceilY(lv))/5);};
+function index(x,y){return y*W+x}function solid(m){return m===SAND||m===GROUND||m===WOOD||m===BUCKET||m===MINE||m===GOB}function free(m){return m===AIR||m===WATER}
+function setCell(i,m,w=0,c=0,s=0,tag=0){blood[i]=0;mat[i]=m;wet[i]=w;pack[i]=c;shade[i]=s;owner[i]=0;stamp[i]=frame;playerSand[i]=m===SAND?tag:0;waterVX[i]=waterVY[i]=0;mom[i]=0;}
+function swap(i,j){let bd=blood[i];blood[i]=blood[j];blood[j]=bd;let m=mat[i],w=wet[i],c=pack[i],s=shade[i],tag=playerSand[i],mo=mom[i];let dx=j%W-i%W,dy=Math.floor(j/W)-Math.floor(i/W);mat[i]=mat[j];wet[i]=wet[j];pack[i]=pack[j];shade[i]=shade[j];playerSand[i]=playerSand[j];mom[i]=mat[i]===WATER?mom[j]:0;mat[j]=m;wet[j]=w;pack[j]=c;shade[j]=s;playerSand[j]=tag;mom[j]=m===WATER?mo:0;waterVX[i]=mat[i]===WATER?-dx:0;waterVY[i]=mat[i]===WATER?-dy:0;waterVX[j]=m===WATER?dx:0;waterVY[j]=m===WATER?dy:0;stamp[i]=stamp[j]=frame;}
+function clear(i){setCell(i,AIR)}
+const bgBig=new Uint32Array(W*(H+TOP)),bg=bgBig.subarray(TOP*W);let bgKey=-1;
+// the sky, sun, clouds and distant sea are drawn relative to the camera, so the horizon stays put as you zoom
+function drawBG(cw){const ch=cw*9/16,vx=Math.max(0,Math.floor(camL())),vy=Math.max(-TOP,Math.floor(camT())),k=cw/HOME,hz=Math.round(vy+ch*.56),xe=Math.min(W,vx+Math.ceil(cw)+2),BI=(x,y)=>(y+TOP)*W+x;
+ for(let y=vy;y<H;y++)for(let x=vx;x<xe;x++){let c;if(y<hz){const f=(y-vy)/(hz-vy);c=rgb(105+f*78,171+f*40,190+f*23);}else{const f=y-hz;c=rgb(103+f*.18,170+f*.10,182+f*.05);}bgBig[BI(x,y)]=c;}
+ function rect(x,y,w,h,col){x=Math.round(x);y=Math.round(y);w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));for(let yy=Math.max(vy,y);yy<Math.min(H,y+h);yy++)for(let xx=Math.max(vx,x);xx<Math.min(xe,x+w);xx++)bgBig[BI(xx,yy)]=col;}
+ function disc(cx,cy,r,col){cx=Math.round(cx);cy=Math.round(cy);r=Math.round(r);for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(x*x+y*y<=r*r&&cx+x>=vx&&cx+x<xe&&cy+y>=vy&&cy+y<H)bgBig[BI(cx+x,cy+y)]=col;}
+ disc(vx+cw*.79,vy+ch*.2,19*k,rgb(255,222,151));disc(vx+cw*.79,vy+ch*.2,15*k,rgb(255,235,179));
+ for(const [fx0,fy] of [[.06,.17],[.26,.09],[.53,.23],[.88,.36],[.18,.34]]){const fx=((fx0-cam.pan*.45+.2)%1.4+1.4)%1.4-.2,x=vx+fx*cw,y=vy+fy*ch,c=rgb(224,236,224),d=rgb(192,218,213);rect(x,y,29*k,4*k,d);rect(x+3*k,y-3*k,21*k,5*k,c);rect(x+9*k,y-7*k,10*k,7*k,c);rect(x+15*k,y-5*k,10*k,7*k,c);rect(x-3*k,y+k,37*k,3*k,c);}
+ rect(vx,hz,cw+1,1,rgb(205,225,204));
+ for(let x=vx;x<xe;x++){const f=(x-vx)/cw;if(f<.24||f>.84){const h=(5+Math.sin(x*.055/k)*4+Math.sin(x*.17/k)*2)*k;for(let y=hz-Math.max(0,h|0);y<hz;y++)if(y>=vy)bgBig[BI(x,y)]=rgb(103,151,150);}}
+ for(let fx=.01;fx<1;fx+=.06){const x=vx+fx*cw;rect(x,hz+5+((fx*997)%1)*18*k,(5+(fx*131)%7)*k,1,rgb(137,192,193));}
+ bgKey=cw+'|'+cam.pan;}
+
+function reset(){mat.fill(0);wet.fill(0);pack.fill(0);shade.fill(0);stamp.fill(0);owner.fill(0);pore.fill(0);poreNext.fill(0);playerSand.fill(0);waterVX.fill(0);waterVY.fill(0);mom.fill(0);blood.fill(0);village.alive=false;village.dead=false;village.hp=village.max;flagId=0;flagT=0;goblins.length=0;rocks.length=0;pebbles.length=0;tideT=0;tunnel.fill(0);diggers.length=0;tunSegs.length=0;digT=0;waveGob.state='man';cam.pan=cam.panT=0;spotted=false;flying.length=0;gore.length=0;gobT=0;
+ grabbed=null;objects=[];nextId=1;frame=1;ticks=0;elapsed=0;height=0;peakX=-1;goalIndex=holdGoal=0;paused=false;rotation=0;pointer.down=false;pointer.right=false;seed=0x9e3779b9;
+ inv.board=1;inv.bucket=1;bagCap=BAG0;bag=BAG0/2;redBag=0;rainT=0;rainAt=0;waveNo=0;ships.length=0;shipAt=0;rain.length=0;level=0;brushMax=0;bIdx=0;radius=BRUSHES[0];waveLevel=0;lastCycle=1;wavePh=0;surgePrev=0;waveKick=0;waveCount=0;driftN=0;bonusDrift=0;carry=-1;cam.z=0;cam.w=cam.target=VIEWS[0];
+ for(let x=0;x<W;x++){let y=YO+(x<HOME?Math.floor(151+44*(x/(HOME-1))**1.30+1.8*Math.sin(x*.043)+.7*Math.sin(x*.14)):x<SEA_R?Math.floor(195+5*Math.min(1,(x-HOME)/40)+.8*Math.sin(x*.09)):Math.floor(Math.min(201,151+50*((W-x)/(W-SEA_R))**1.3+1.4*Math.sin(x*.05))));
+  if(Math.abs(x-CASTLE.cx)<140)y=Math.min(y,Math.floor(CASTLE.base+Math.max(0,Math.abs(x-CASTLE.cx)-26)**2*.017+1.2*Math.sin(x*.21)));/* a big rocky hill lifts the castle 20m above the beach */floor[x]=y;for(let yy=y;yy<H;yy++){let i=index(x,yy);mat[i]=GROUND;shade[i]=(rnd()*16)|0;}}
+ let t=tideAt(0);for(let x=0;x<W;x++)for(let y=t.y;y<floor[x];y++)setCell(index(x,y),WATER,0,0,(rnd()*12)|0);
+ // a little natural beach sand inside the first view, rather than a pre-built tower
+ for(let x=231;x<279;x++){let h=Math.max(0,Math.floor(3-Math.abs(x-255)/9));for(let j=1;j<=h;j++)setCell(index(x,floor[x]-j),SAND,112,115,(rnd()*16)|0)}
+ bubbles.length=0;mines.length=0;addMine(212,150+YO);
+ $('zOut').classList.remove('glow');updateUI();}
+
+function seep(tide){
+ // pore water propagates through permeable grains and the upper beach, never through wood
+ for(let y=105+YO;y<H;y++)for(let x=0;x<W;x++){
+  let i=index(x,y),m=mat[i];if(m===WATER){poreNext[i]=255;continue;}
+  if(m!==SAND&&(m!==GROUND||y>floor[x]+23)){poreNext[i]=0;continue;}
+  let a=x>0?(mat[i-1]===WATER?255:pore[i-1]):0,b=x<W-1?(mat[i+1]===WATER?255:pore[i+1]):0;
+  let up=y>0?(mat[i-W]===WATER?255:pore[i-W]):0,down=y<H-1?(mat[i+W]===WATER?255:pore[i+W]):0;
+  let target=Math.max(0,Math.max(a,b,up-1,down-3)-2);
+  let old=pore[i],delta=target-old;poreNext[i]=clamp(old+(delta>0?Math.ceil(delta*.36):Math.floor(delta*.09)),0,255);
+ }
+ pore.set(poreNext);
+ // seepage can emerge as droplets on the dry side of a barrier below sea level
+ if(tide.incoming)for(let x=1;x<W;x++)for(let y=Math.max(105+YO,tide.y+1);y<floor[x];y++){
+  if(x>=HOME-15&&x<SEA_R)break;let i=index(x,y);if(mat[i]!==AIR||rnd()>.016)continue;
+  if((mat[i+W]===GROUND||mat[i+W]===SAND)&&pore[i+W]>165)setCell(i,WATER,0,0,4);
+ }
+}
+function isWater(i){return i>=0&&i<N&&mat[i]===WATER}
+function updateSand(i,x,y,dir,tide){let b=i+W,l=x>0?i-1:-1,r=x<W-1?i+1:-1;let touching=(isWater(l)?1:0)+(isWater(r)?1:0)+(isWater(i-W)?1:0)+(isWater(b)?1:0);let w=wet[i],c=pack[i];
+ if(touching){w=Math.min(255,w+2+touching);if(blood[i]&&rnd()<.02)blood[i]--;if(w>165&&rnd()<.38)c=Math.max(0,c-(touching>2?2:1));}
+ else{// drying: grains open to the air dry slowly, then the drying creeps inward grain by grain
+  const air=(l>=0&&mat[l]===AIR)||(r>=0&&mat[r]===AIR)||(y>0&&mat[i-W]===AIR);
+  if(air){if(w>20&&(ticks+i)%10===0)w--;}
+  else if((ticks+i)%12===0){let mn=255;if(l>=0&&mat[l]===SAND)mn=Math.min(mn,wet[l]);if(r>=0&&mat[r]===SAND)mn=Math.min(mn,wet[r]);if(y>0&&mat[i-W]===SAND)mn=Math.min(mn,wet[i-W]);if(b<N&&mat[b]===SAND)mn=Math.min(mn,wet[b]);if(mn<w-10)w--;}}
+ let seepage=pore[i];if(seepage>65){w=Math.min(255,w+Math.max(1,Math.floor((seepage-55)/35)));if(w>165&&rnd()<.20+seepage/1200)c=Math.max(0,c-1);}
+ wet[i]=w;pack[i]=c;
+ if(y>=H-1)return;
+ if(free(mat[b])){if(mat[b]===AIR||rnd()<.75){swap(i,b);return;}}
+ let d1=x+dir>=0&&x+dir<W?b+dir:-1,d2=x-dir>=0&&x-dir<W?b-dir:-1;let s1=x+dir>=0&&x+dir<W?i+dir:-1,s2=x-dir>=0&&x-dir<W?i-dir:-1;
+ let sideSupport=(l>=0&&solid(mat[l])?1:0)+(r>=0&&solid(mat[r])?1:0),above=y>0&&mat[i-W]===SAND;
+ let weak=w>172?(w-172)/83:w<60?(60-w)/60:0;let strength=c/255*(1-weak*.92);let slide=sideSupport===0?.68:Math.max(.00004,(.11-strength*.21));if(above&&sideSupport>0)slide*=.45;if(w>190)slide+=weak*.13;if(c<65)slide+=.11;
+ if(rnd()<slide){if(d1>=0&&free(mat[d1])&&free(mat[s1])){swap(i,d1);return}if(d2>=0&&free(mat[d2])&&free(mat[s2])){swap(i,d2);return}}
+ // saturated exposed grains are entrained by the current (harder every tide, hardest in a breaking wave), then settle
+ if(touching&&w>175){
+  const sw=(l>=0&&mat[l]===WATER&&mom[l]>0)||(r>=0&&mat[r]===WATER&&mom[r]>0)||(y>0&&mat[i-W]===WATER&&mom[i-W]>0);
+  const pr=((.002+(w-175)*.00019)*(1-c/320)*(1+waveLevel*.12)+(sw?.006+waveLevel*.0015:0))*PUSH;
+  if(rnd()<pr){
+   let d=(sw||tide.incoming?-1:1)*(x>=SEA_R?-1:1);let j=x+d>=0&&x+d<W?i+d:-1;let k=j>=0?j+W:-1;
+   if(k>=0&&k<N&&mat[k]===WATER&&free(mat[j])){swap(i,k);return}if(j>=0&&mat[j]===WATER&&(!above||rnd()<.22)){swap(i,j);return}
+  }
+ }
+}
+function updateWater(i,x,y,dir,tide){if(y>=H-1)return;let b=i+W;
+ let mo=mom[i];if(mo)mom[i]=--mo;
+ if(mat[b]===AIR){swap(i,b);return}
+ if(mo>0&&x>0){                                   // a wave: rush up the beach and hand the push along
+  const l=i-1,tl=mat[l];
+  if(tl===WATER){if(mom[l]<mo&&rnd()<.7)mom[l]=mo;}
+  else if(tl===AIR){if(mat[b-1]===AIR){swap(i,b-1);return}let j=i,k=0;while(k<3&&x-k-1>=0&&mat[j-1]===AIR){j--;k++;if(mat[j+W]===AIR)break;}swap(i,j);mom[j]=mo>2*k?mo-2*k:0;return;}
+  else if(mo>6&&y>0&&mat[i-W]===AIR&&mat[l-W]===AIR){swap(i,l-W);mom[l-W]=mo>3?mo-3:0;return;}
+ }
+ let flow=rnd()<.64?(tide.incoming?-1:1)*(x>=SEA_R?-1:1):dir;
+ for(let z=0;z<2;z++){let d=z?-flow:flow;let xx=x+d;if(xx<0||xx>=W)continue;let j=i+d;if(mat[j]===AIR&&mat[j+W]===AIR){swap(i,j+W);return}}
+ // equalise water pressure; a long lateral search keeps the tide responsive
+ for(let z=0;z<2;z++){let d=z?-flow:flow;let max=5+((rnd()*5)|0);let dest=-1;for(let s=1;s<=max;s++){let xx=x+d*s;if(xx<0||xx>=W)break;let j=i+d*s;if(mat[j]!==AIR)break;dest=j;if(mat[j+W]===AIR)break;}if(dest>=0){swap(i,dest);return}}
+ // exposed stranded droplets drain into the beach during the ebb
+ if(!tide.incoming&&y<tide.y-1&&(x<HOME-15||x>=SEA_R)&&((x>0&&mat[i-1]===AIR)||(y>0&&mat[i-W]===AIR))&&rnd()<.006){clear(i);}
+}
+function reservoir(tide){
+ const top=tide.y-tide.wave;
+ if(waveKick){for(let x=HOME-15;x<HOME;x++){let n=0;for(let y=60+YO;y<floor[x]&&n<8;y++){const i=index(x,y);if(mat[i]===WATER){mom[i]=waveKick;n++;}}}waveKick=0;}
+ if(!tide.incoming)for(let x=HOME-70;x<HOME-15;x++){const pr=.05*(1-(HOME-15-x)/55);for(let y=60+YO;y<tide.y-1;y++){const i=index(x,y);if(mat[i]===WATER&&!mom[i]&&rnd()<pr)clear(i);}}   // the ebb drains the open sea smoothly instead of leaving a wall of water
+ for(let x=HOME-15;x<SEA_R;x++){const tp=top;for(let y=60+YO;y<floor[x];y++){let i=index(x,y);if(y>=tp){if(mat[i]===AIR)setCell(i,WATER,0,0,(rnd()*12)|0)}else if(mat[i]===WATER)clear(i);}}
+}
+
+// ---- rigid boards and buckets ----
+function baseShape(kind,x,y){if(kind==='board')return Math.abs(x)<=15.5&&Math.abs(y)<=1.5;
+ if(kind==='boat'){const yy=Math.round(y),xx=Math.round(x);if(yy===-1&&xx>=-14&&xx<=-9)return true;if(yy>=-2&&yy<=0&&xx>=-15&&xx<=-12)return true;if(yy<-2||yy>1)return false;return Math.abs(xx)<=[8,8,7,5][yy+2];}
+ let yy=Math.round(y),xx=Math.round(x);if(yy<-7||yy>7)return false;let edge=10-Math.floor((yy+7)/5);return Math.abs(xx)<=edge&&(yy>=6||Math.abs(xx)>=edge-1);}
+function shape(kind,rot){let out=[],a=rot*TAU/ANGLES,c=Math.cos(a),d=Math.sin(a),r=kind==='board'?17:kind==='boat'?16:14;for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(baseShape(kind,x*c+y*d,-x*d+y*c))out.push([x,y]);return out;}
+const shapes={board:Array.from({length:ANGLES},(_,r)=>shape('board',r)),bucket:Array.from({length:ANGLES},(_,r)=>shape('bucket',r)),boat:Array.from({length:ANGLES},(_,r)=>shape('boat',r))};
+function angleIndex(a){return ((Math.round(a*ANGLES/TAU)%ANGLES)+ANGLES)%ANGLES;}
+function fits(s,x,y,id=0){for(let [dx,dy] of s){let xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)return false;let i=index(xx,yy);if(owner[i]===id&&id!==0)continue;if(!free(mat[i]))return false;}return true;}
+function eraseObject(o){for(let [dx,dy] of o.s){let i=index(o.x+dx,o.y+dy);if(owner[i]===o.id)clear(i)}}
+function drawObject(o){for(let [dx,dy] of o.s){let i=index(o.x+dx,o.y+dy);mat[i]=o.kind==='bucket'?BUCKET:WOOD;owner[i]=o.id;wet[i]=pack[i]=pore[i]=playerSand[i]=waterVX[i]=waterVY[i]=mom[i]=0;shade[i]=(Math.abs(dx*3+dy*7)%7);stamp[i]=frame;}}
+function place(){const kind=tool;
+ if(inv[kind]<=0){toast(`No ${kind}s in your bag. Watch the waves: more wash in.`,'warn');return}
+ let a=rotation*Math.PI/2,s=shapes[kind][angleIndex(a)];
+ if(!fits(s,pointer.x,pointer.y)){toast('Find a clear space, then grab it and push it into the sand.','warn');return}
+ let o={id:nextId++,kind,x:pointer.x,y:pointer.y,fx:pointer.x,fy:pointer.y,a,s,ri:angleIndex(a),vx:0,vy:0,omega:0};
+ inv[kind]--;objects.push(o);drawObject(o);updateUI();toast(`${kind==='board'?'Board':'Bucket'} placed, ${inv[kind]} left. Grab (6) to move it.`);}
+// rasterised rigid body collision: moving bodies push grains out of their new footprint
+function pose(o,fx,fy,a,push){let x=Math.round(fx),y=Math.round(fy),ri=angleIndex(a),s=shapes[o.kind][ri];if(x===o.x&&y===o.y&&ri===o.ri){o.fx=fx;o.fy=fy;o.a=a;return true;}
+ let footprint=new Set(),displaced=[];
+ for(let [dx,dy] of s){let xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)return false;let i=index(xx,yy),m=mat[i];footprint.add(i);if(owner[i]===o.id)continue;if(m===WOOD||m===BUCKET||m===MINE||m===GOB||m===GROUND&&(push!==true||yy>floor[xx]+7)||m===SAND&&(!push||push==='water'&&pack[i]>160&&wet[i]<180))return false;if(m!==AIR)displaced.push({i,m:m===GROUND?SAND:m,w:m===GROUND?Math.max(110,pore[i]):wet[i],c:m===GROUND?95:pack[i],s:shade[i],tag:playerSand[i]});}
+ if(push==='water'&&displaced.filter(d=>d.m===SAND).length>Math.max(2,Math.floor(s.length*.09*PUSH)))return false;
+ let reserved=new Set(),moves=[];let mx=x-o.x,my=y-o.y;
+ for(let d of displaced){let sx=d.i%W,sy=(d.i/W)|0,found=-1,score=Infinity;
+  for(let r=1;r<=14&&found<0;r++){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;let xx=sx+dx,yy=sy+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;let j=index(xx,yy);if(footprint.has(j)||reserved.has(j))continue;let m=mat[j];if(m!==AIR&&owner[j]!==o.id)continue;let cost=dx*dx+dy*dy+dy*.65+(dx*mx+dy*my)*.25;if(cost<score){score=cost;found=j;}}}
+  if(found<0){if(d.m===SAND)return false;continue;}reserved.add(found);moves.push([found,d]);
+ }
+ eraseObject(o);o.x=x;o.y=y;o.fx=fx;o.fy=fy;o.a=a;o.ri=ri;o.s=s;o.moved=frame;drawObject(o);for(let [j,d] of moves)setCell(j,d.m,d.w,d.c,d.s,d.tag);return true;
+}
+function findObject(x,y){let id=owner[index(x,y)];if(id)return objects.find(o=>o.id===id);for(let r=1;r<=6;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){let xx=x+dx,yy=y+dy;if(xx>=0&&xx<W&&yy>=0&&yy<H&&owner[index(xx,yy)])return objects.find(o=>o.id===owner[index(xx,yy)]);}return null;}
+// heavy items kick sand out from under them when they land or get yanked up
+function impact(o,sp,lift){if(!lift&&sp>1.6)crater(o,sp);const want=Math.min(80,Math.round(sp*10));let made=0;const cells=o.s,n=cells.length,st=(rnd()*n)|0;
+ for(let q=0;q<n&&made<want;q++){const [dx,dy]=cells[(st+q)%n],x=o.x+dx,y=o.y+dy;if(y+1>=H||owner[index(x,y+1)]===o.id)continue;
+  for(const [ox,oy] of [[0,1],[-1,1],[1,1],[0,2],[-1,0],[1,0]]){const xx=x+ox,yy=y+oy;if(xx<0||xx>=W||yy<0||yy>=H)continue;const i=index(xx,yy);
+   if(mat[i]===SAND&&rnd()<.8){const side=dx<0?-1:dx>0?1:(rnd()<.5?-1:1),w=wet[i],sh=shade[i],bd=blood[i],tg=playerSand[i];clear(i);
+    flying.push({x:xx,y:yy-1,vx:side*(.35+rnd()*sp*.55),vy:-(lift?.9:.6)-rnd()*sp*.6,w,sh,bd,tag:tg});made++;break;}}}}
+let shakeAmp=0;function shake(a){shakeAmp=Math.max(shakeAmp,a);}
+// a hard landing blasts a crater: the faster it hit, the wider the blast (and goblins caught in it are squished)
+function crater(o,sp){let minx=1e9,maxx=-1,bot=-1;for(const [dx,dy] of o.s){const x=o.x+dx,y=o.y+dy;if(x<minx)minx=x;if(x>maxx)maxx=x;if(y>bot)bot=y;}
+ const R=Math.min(15,Math.round(1+sp*1.4)),cx=(minx+maxx)/2,cap=Math.round(sp*26);let made=0;
+ for(let y=bot-Math.round(R*.6);y<=bot+R&&made<cap;y++)for(let x=minx-R;x<=maxx+R&&made<cap;x++){if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y),m=mat[i];
+  if(m!==SAND&&!(m===GROUND&&y<=floor[x]+3))continue;
+  const ddx=x<minx?minx-x:x>maxx?x-maxx:0,d=Math.hypot(ddx,Math.abs(y-bot));if(d>R)continue;
+  if(rnd()<(m===SAND?.6:.3)*(1-d/R)){const side=x<cx?-1:1,w=m===SAND?wet[i]:120,shd=shade[i],bd=blood[i],tg=m===SAND?playerSand[i]:0;clear(i);
+   flying.push({x,y:y-1,vx:side*(.5+rnd()*sp*.45),vy:-(.8+rnd()*sp*.55),w,sh:shd,bd,tag:tg});made++;}}
+ for(const g of goblins)if(!g.dead&&Math.abs(g.x-cx)<=(maxx-minx)/2+R*.8&&g.y-bot>=-R*.8&&g.y-bot<=R*.8+5){splat(g);g.dead=true;}}
+function grabAt(){let o=findObject(pointer.x,pointer.y);if(!o)return false;if(!spinHint){spinHint=true;toast('Spin it while you hold it: Q / E, the mouse wheel, or hold right-click.','tide');}let dx=pointer.x-o.fx,dy=pointer.y-o.fy,c=Math.cos(o.a),s=Math.sin(o.a);grabbed={o,lx:dx*c+dy*s,ly:-dx*s+dy*c};o.drift=false;pointer.down=false;impact(o,1.1,true);shake(.7);return true;}
+// press an item down into the sand, shoving the grains aside (the beach surface gives a little too)
+function sinkIn(o,depth){let d=0;for(;d<depth;d++)if(!pose(o,o.fx,o.fy+1,o.a,true))break;if(d){o.vy=0;o.vx*=.3;}return d;}
+function dropGrab(){pointer.spinR=0;if(grabbed){const o=grabbed.o;o.dropT=frame;
+ const h=o.hist||[],old=h.find(p=>performance.now()-p[2]<=110);if(old&&h.length>1){const last=h[h.length-1],dt=Math.max(16,last[2]-old[2])/1000*30,vx=(last[0]-old[0])/dt,vy=(last[1]-old[1])/dt;o.vx=vx;o.vy=vy;}else{o.vx*=.5;o.vy*=.5;}   // flick it: it leaves at the speed your cursor was moving
+ o.thrown=Math.hypot(o.vx,o.vy)>4?frame:0;   // let go mid-swing: it's thrown
+ if(!pose(o,o.fx,o.fy+1,o.a,false)){sinkIn(o,7);impact(o,1.4);shake(1);o.dropT=0;}}grabbed=null;}
+// sample the perimeter, not the bounding box: holes in buckets stay open
+function contactForces(o,tide){let edges=0,water=0,burial=0,fx=0,fy=0,torque=0,str=0,strS=0;const seen=new Set();
+ const drift=(tide.incoming?-1:1)*(.35+.65*Math.abs(Math.sin(tide.p*TAU)))*(1+waveLevel*.06);
+ for(let [dx,dy] of o.s){let x=o.x+dx,y=o.y+dy;for(let [nx,ny] of [[-1,0],[1,0],[0,-1],[0,1]]){let xx=x+nx,yy=y+ny;if(xx<0||xx>=W||yy<0||yy>=H)continue;let i=index(xx,yy);if(owner[i]===o.id)continue;edges++;let m=mat[i];
+ if(!seen.has(i)){seen.add(i);if(m===SAND||m===GROUND){str+=1;strS++;}else if(owner[i])str+=2;}   // strength: every grain it touches braces it, other items twice as much
+ if(m===SAND||m===GROUND){let strength=m===GROUND?1.5:(.65+pack[i]/255*.85)*(1-.6*Math.max(0,wet[i]-150)/105);let xx2=xx+nx,yy2=yy+ny;let deep=xx2>=0&&xx2<W&&yy2>=0&&yy2<H&&[SAND,GROUND].includes(mat[index(xx2,yy2)]);burial+=strength*(deep?1:.40);continue;}
+ if(m!==WATER)continue;water++;let recent=frame-stamp[i]<14;let vx=drift*.75+(recent?clamp(waterVX[i]*.12,-.8,.8):0)-(mom[i]>0?.3+waveLevel*.05:0);let vy=recent?clamp(waterVY[i]*.08,-.25,.25):0;
+ // pressure on upstream faces plus drag parallel to the surface
+ let pressure=Math.max(0,-(vx*nx+vy*ny)),hx=vx*.32-nx*pressure*.9,hy=vy*.22-ny*pressure*.35-.055;
+ fx+=hx*PUSH;fy+=hy*PUSH;torque+=(dx*hy-dy*hx)*PUSH;
+ }}let scale=Math.max(1,edges);return {wet:water/scale,anchor:clamp(burial/scale,0,1.25),fx:fx/scale,fy:fy/scale,torque:torque/scale,str,strS};}
+// a fast-thrown item smashes into whatever it hits: a huge crater, goblins squished, castle stone shattered
+function devastate(o,sp,vx0,vy0){const R=Math.min(30,Math.round(4+sp*1.1)),cx=o.x,cy=o.y;let n=0;const cap=Math.round(60+sp*22);
+ for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d2=dx*dx+dy*dy;if(d2>R*R||n>=cap)continue;const x=cx+dx,y=cy+dy;if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y),m=mat[i];
+  if((m===SAND||(m===GROUND&&y<=floor[x]+3))&&rnd()<1.3-d2/(R*R)){const d=Math.max(1,Math.sqrt(d2)),v=1.5+rnd()*(2+sp*.35);flying.push({x,y:y-1,vx:dx/d*v+vx0*.15,vy:Math.min(dy/d*v,0)-1.5-rnd()*2.5,w:m===SAND?wet[i]:140,sh:shade[i],bd:blood[i],tag:m===SAND?playerSand[i]:0,pass:12});clear(i);n++;}}
+ for(const g of goblins)if(!g.dead&&Math.hypot(g.x-cx,g.y-cy)<R+4){g.dead=true;splat(g);}
+ if(village.alive&&frame-(o.castleHitT||-999)>=40){let gob=0;const r2=Math.max(4,R*.6);for(let dy=-r2;dy<=r2;dy++)for(let dx=-r2;dx<=r2;dx++){if(dx*dx+dy*dy>r2*r2)continue;const x=Math.round(cx+dx),y=Math.round(cy+dy);if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y);if(mat[i]===GOB){gob++;if(rnd()<.55){clear(i);flying.push({x,y:y-1,vx:(rnd()-.5)*5+vx0*.2,vy:-1.5-rnd()*3,w:150,sh:(rnd()*16)|0,bd:0,tag:0,pass:6});}}}
+  if(gob||villageContacts(o,8).length){o.castleHitT=frame;const dmg=Math.round(sp*sp*2.5);village.hp=Math.max(0,village.hp-dmg);village.lastHit=frame;if(village.hp<=0)destroyVillage();else toast(`DEVASTATING HIT! The goblin castle is down to ${Math.ceil(village.hp/village.max*100)}%`,'good');}}
+ shake(Math.min(6,1.2+sp*.3));
+ const ux=vx0/sp,uy=vy0/sp,depth=Math.min(64,Math.round(6+sp*2.4));let fx=o.fx,fy=o.fy;   // then it ploughs on into the sand along its flight line
+ for(let k=0;k<depth;k++){if(pose(o,fx+ux,fy+uy,o.a,true)){fx+=ux;fy+=uy;}else if(uy>0&&pose(o,fx,fy+1,o.a,true)){fy+=1;}else break;}
+ o.vx=0;o.vy=0;o.omega=0;}
+// items that touch stick together and brace each other: if any of them is dug in, none of them budge; loose ones move as one. Grabbing one frees it.
+function stickTogether(){if(objects.length<2)return;const par=new Map();const find=a=>{while(par.get(a)!==a){par.set(a,par.get(par.get(a)));a=par.get(a);}return a;};
+ const free=o=>!(grabbed&&grabbed.o===o)&&!o.thrown&&!o.loose;
+ for(const o of objects)if(free(o))par.set(o.id,o.id);
+ for(const o of objects){if(!free(o))continue;for(const [dx,dy] of o.s){const x=o.x+dx,y=o.y+dy;for(const [nx,ny] of [[1,0],[0,1],[1,1],[1,-1]]){const xx=x+nx,yy=y+ny;if(xx>=W||yy>=H||yy<0)continue;const id=owner[index(xx,yy)];if(id&&id!==o.id&&par.has(id)){const a=find(o.id),b=find(id);if(a!==b)par.set(a,b);}}}}
+ const groups=new Map();for(const o of objects)if(par.has(o.id)){const r=find(o.id);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(o);}
+ for(const g of groups.values()){if(g.length<2)continue;for(const o of g)o.stuck=frame;
+  if(g.some(o=>o.anchor>.12)||g.reduce((a,o)=>a+(o.str||0),0)>30){for(const o of g){o.vx=0;o.vy=0;o.omega=0;}continue;}                        // one is dug in: the whole cluster holds fast
+  let vx=0,vy=0;for(const o of g){vx+=o.vx;vy+=o.vy;}vx/=g.length;vy/=g.length;for(const o of g){o.vx=vx;o.vy=vy;o.omega*=.2;}}}   // all loose: they drift as one
+function movingObj(o){return !!o&&frame-(o.spdT||-99)<12&&(o.lastSpd||0)>.6&&frame-(o.moved||-99)<12;}   // falling, thrown, dragged or washed along: not just sitting there or nudged
+function keepOnScreen(o){if(cam.pan!==cam.panT||Math.abs(cam.w-cam.target)>.5)return;   // anything you can see stays inside the screen: it bounces off the edges
+ const L=camL(),R=L+cam.w,T=Math.max(0,camT());let x0=99,x1=-99,y0=99;for(const [dx,dy] of o.s){if(dx<x0)x0=dx;if(dx>x1)x1=dx;if(dy<y0)y0=dy;}
+ if(o.fx+x1<L||o.fx+x0>R)return;
+ if(o.vx<0&&o.fx+x0+o.vx<L+1)o.vx=o.fx+x0>=L+1?Math.abs(o.vx)*.35:0;
+ if(o.vx>0&&o.fx+x1+o.vx>R-2)o.vx=o.fx+x1<=R-2?-Math.abs(o.vx)*.35:0;
+ if(o.vy<0&&o.fy+y0+o.vy<T+1)o.vy=o.fy+y0>=T+1?Math.abs(o.vy)*.3:0;}
+function updateObjects(tide){
+ for(const o of objects)if(o.drift&&o.age>1200&&o.x>HOME-70&&!(grabbed&&grabbed.o===o)){eraseObject(o);o.gone=true;}
+ for(const o of objects){if(o.gone||(grabbed&&grabbed.o===o))continue;if(o.x>HOME+2&&o.x<SEA_R-6){if((o.lostT=(o.lostT||0)+1)>450){eraseObject(o);o.gone=true;bonusDrift++;if(!lostHint){lostHint=true;toast('An item sank in the open sea. It will wash back in with the waves.','tide');}}}else o.lostT=0;}   // items lost between the two beaches come back as flotsam
+ if(objects.some(o=>o.gone))objects=objects.filter(o=>!o.gone);
+ for(let o of objects){let held=grabbed&&grabbed.o===o;let f=contactForces(o,tide);o.loose=frame-(o.looseT||-999)<150;if(o.loose){f.anchor=0;f.str=0;f.strS=0;}o.str=f.str;o._f=f;o.anchor=f.anchor;o.submerged=f.wet;
+ if(held){let c=Math.cos(o.a),s=Math.sin(o.a),rx=grabbed.lx*c-grabbed.ly*s,ry=grabbed.lx*s+grabbed.ly*c,dx=pointer.x-o.fx-rx,dy=pointer.y-o.fy-ry;o.vx=dx*.55;o.vy=dy*.55+.08;/* closes most of the gap each step, with no momentum of its own: it never overshoots or outruns your cursor */const boat=o.kind==='boat';const spin=spinKey||(pointer.spinR||(pointer.right?1:0));
+  if(spin){o.omega=spin*.13;o.spunT=frame;}                                   // Q/E or right mouse: spin steadily
+  else if(grabbed.spinQ){const st=clamp(grabbed.spinQ,-.14,.14);o.omega=st;grabbed.spinQ=Math.abs(grabbed.spinQ-st)<.001?0:grabbed.spinQ-st;o.spunT=frame;}   // wheel: turn by steps
+  else o.omega=(o.omega+clamp((rx*dy-ry*dx)*(boat?.00015:.00025),-.05,.05))*.6;   // otherwise it holds the angle you left it at
+  if(boat&&!spin&&!grabbed.spinQ&&frame-(o.spunT||0)>120){const ca=Math.cos(o.a),sa=Math.sin(o.a);o.omega=(o.omega-ca*.075+(sa>0&&Math.abs(ca)<.25?(ca>=0?-.03:.03):0))*.9;}}   // the iron ram is so heavy the boat swings until it hangs straight down   // heavy: lags behind the hand and sags
+ else{let resistance=1/(1+f.anchor*6+f.strS*.06),resistW=1/(1+f.anchor*6+f.str*.06),mass=o.kind==='board'?1:o.kind==='boat'?2:1.45;let grip=clamp(1-f.anchor*.85,.12,1);let buoyancy=f.wet*(o.kind==='board'?.40:o.kind==='boat'?.5:.20);
+ o.vx=(o.vx+f.fx*.78*resistW/mass)*(.94-.18*f.wet)*grip;
+ o.vy=clamp(o.vy+(.32-buoyancy+f.fy*.36/mass)*resistance,o.thrown?-60:-1.8,o.thrown?60:9)*grip;   // keeps speeding up the further it falls
+ o.omega=(o.omega+f.torque*.027*resistW/mass)*(.91-.19*f.wet)*grip;if(o.kind==='boat'&&f.anchor<.08&&f.wet<.05)o.omega-=Math.cos(o.a)*.02;
+ // flotsam floats and rides the waves toward the beach until it runs aground
+ if(o.drift){o.age=(o.age||0)+1;if(f.wet>.04){o.vx-=.12;o.vy-=.16*f.wet;}else if(f.anchor>.25||o.x<HOME-150)o.drift=false;}
+ // a deeply buried body has static friction; it only frees up when the sand around it erodes
+ if(f.anchor>.50||f.str>40){if(Math.abs(o.vx)<.045)o.vx=0;if(Math.abs(o.vy)<.045)o.vy=0;if(Math.abs(o.omega)<.006)o.omega=0;}
+ }
+ o.vx=clamp(o.vx,-60,60);o.vy=clamp(o.vy,-60,60);o.omega=clamp(o.omega,-.27,.27);   // effectively uncapped
+ keepOnScreen(o);}
+ stickTogether();
+ for(let o of objects){let held=grabbed&&grabbed.o===o;const f=o._f;let n=Math.max(1,Math.ceil(Math.max(Math.abs(o.vx),Math.abs(o.vy),Math.abs(o.omega)*16)));let push=held||o.loose?true:f.wet>.10&&f.anchor<.40?'water':false;
+ const vyIn=o.vy,vxIn=o.vx,spd=Math.hypot(o.vx,o.vy);o.lastSpd=spd;o.spdT=frame;let landed=false,collided=false;
+ for(let j=0;j<n;j++){let vx=o.vx/n,vy=o.vy/n,va=o.omega/n;if(pose(o,o.fx+vx,o.fy+vy,o.a+va,push))continue;
+  let okx=Math.abs(vx)>.005&&pose(o,o.fx+vx,o.fy,o.a,push);if(!okx){if(Math.abs(vx)>.005)collided=true;o.vx*=.25;}let oky=Math.abs(vy)>.005&&pose(o,o.fx,o.fy+vy,o.a,push);if(!oky){if(Math.abs(vy)>.005)collided=true;if(vy>0)landed=true;o.vy*=.12;if(!held)o.vx*=.72;}let oka=Math.abs(va)>.0001&&pose(o,o.fx,o.fy,o.a+va,push);if(!oka)o.omega*=.30;
+ }
+ const fresh=o.dropT&&frame-o.dropT<240;                          // just let go of it: it lands extra heavily
+ if(!held&&collided&&o.thrown&&spd>5){devastate(o,spd,vxIn,vyIn);o.dropT=0;o.thrown=0;}
+ else if(landed&&(vyIn>.9||(fresh&&vyIn>.15))){const sp=Math.max(vyIn,1.2);impact(o,sp);const hv=village.alive?village.hp:0;hitVillage(o,sp);if(!village.alive||village.hp===hv)sinkIn(o,Math.min(48,Math.round(sp*sp*.55)+(fresh?2:0)));shake(Math.min(3,.6+sp*.35));o.dropT=0;}   // a heavy thud: it buries itself, sand sprays out, the screen jolts a touch
+ if(o.thrown&&(collided||frame-o.thrown>600))o.thrown=0;
+ if(held){(o.hist=o.hist||[]).push([o.fx,o.fy,performance.now()]);if(o.hist.length>10)o.hist.shift();}else if(o.hist)o.hist=null;   // where it really went, for the throw
+}}
+
+// ---- the sand mine: a little hut that spews sand from its chimney until the sea covers it ----
+const MINE_ART=['...nnn...','...nkn...','.rrrrrrr.','rrRrrrRrr','.bbbbbbb.','.bybbbyb.','.bbbdbbb.','.bbbdbbb.'],MINE_KEYS='nkrRbyd';
+function artAt(m,x,y){const c=x-(m.x-4),r=y-(m.y-7);return m.placed&&c>=0&&c<9&&r>=0&&r<8&&MINE_ART[r][c]!=='.';}
+function mineFits(mx,my,self){if(my-8<=ceilY())return false;for(let r=0;r<8;r++)for(let c=0;c<9;c++){if(MINE_ART[r][c]==='.')continue;const x=mx-4+c,y=my-7+r;if(x<0||x>=W||y<0||y>=H)return false;const m=mat[index(x,y)];if(free(m))continue;if(m===MINE&&self&&artAt(self,x,y))continue;return false;}return true;}
+function mineDrop(mx,my,self){let y=clamp(Math.max(my,ceilY()+9),8,H-1),k=0;while(!mineFits(mx,y,self)&&k<40){y--;k++;}if(!mineFits(mx,y,self))return -1;while(y<H-1&&mineFits(mx,y+1,self))y++;return y;}
+function eraseMine(m){for(let r=0;r<8;r++)for(let c=0;c<9;c++){if(MINE_ART[r][c]==='.')continue;const i=index(m.x-4+c,m.y-7+r);if(mat[i]===MINE)clear(i);}}
+function groundTop(mx){let f=H;for(let c=-4;c<=4;c++)f=Math.min(f,floor[clamp(mx+c,0,W-1)]);return f;}   // 0m: the natural beach under the mine
+function mineOk(mx,y){return y>=0&&y>=groundTop(mx)-3;}   // a thin dusting of sand is fine
+function placeMine(m,mx,my,quiet){const y=mineDrop(mx,my,m.placed?m:null);if(y<0){if(!quiet)toast("The mine won't fit there (and it has to sit below the sky limit).",'warn');return false;}
+ if(!mineOk(mx,y)){if(!quiet)toast('Mines have to sit on the beach at 0m or lower, not on top of sand.','warn');return false;}
+ if(m.placed)eraseMine(m);m.x=mx;m.y=y;m.placed=true;m.drown=false;
+ for(let r=0;r<8;r++)for(let c=0;c<9;c++){const ch=MINE_ART[r][c];if(ch==='.')continue;setCell(index(mx-4+c,y-7+r),MINE,0,0,MINE_KEYS.indexOf(ch));}
+ if(!quiet)toast('Sand mine moved');updateUI();return true;}
+function addMine(mx,my){const m={x:0,y:0,placed:false,drown:false,attacked:false};for(let dx=0;dx<40;dx+=4){if(placeMine(m,mx+dx,my,true)){mines.push(m);return m;}}return null;}
+function nearestMine(x,y,maxD){let best=-1,bd=maxD*maxD;mines.forEach((m,k)=>{const d=(m.x-x)**2+(m.y-4-y)**2;if(d<=bd){bd=d;best=k;}});return best;}
+function mineGrab(x,y){
+ if(carry>=0){if(placeMine(mines[carry],x,y))carry=-1;return true;}
+ const near=nearestMine(x,y,7);
+ if(near>=0){carry=near;toast('Picked up a sand mine. Click on the beach to put it down.');return true;}
+ return false;}
+function spew(m){                                // a grain shoots out of the chimney and arcs far across the beach
+ flying.push({x:m.x+.5,y:m.y-8.5,vx:(rnd()<.5?-1:1)*(.6+rnd()*1.8),vy:-2.3-rnd()*1.5,w:110+((rnd()*15)|0),sh:(rnd()*16)|0,bd:0,tag:0});}
+function sinkMine(m){if(m.y+1>=H||!mineFits(m.x,m.y+1,m))return false;eraseMine(m);m.y++;for(let r=0;r<8;r++)for(let c=0;c<9;c++){const ch=MINE_ART[r][c];if(ch!=='.')setCell(index(m.x-4+c,m.y-7+r),MINE,0,0,MINE_KEYS.indexOf(ch));}return true;}
+function updateMine(){for(const m of mines){
+ if(ticks%3===0)sinkMine(m);                     // nothing solid underneath (sand dug out, or just water): it sinks
+ const under=[index(m.x,m.y-8),index(m.x-2,m.y-7),index(m.x+2,m.y-7)].some(i=>mat[i]===WATER);
+ if(under){m.wf=(m.wf||0)+1;m.df=0;}else{m.df=(m.df||0)+1;m.wf=0;}   // waves splash the chimney: only switch after it has really been under (or clear) for a while
+ const dr=m.drown?m.df<90:m.wf>=15;
+ if(dr!==m.drown){m.drown=dr;if(dr)toast("A sand mine is underwater! Grab it (4) and move it higher.",'warn');updateUI();}
+ const att0=goblins.some(g=>g.target===m&&g.mode==='attack');if(att0)m.af=0;else m.af=(m.af||0)+1;const att=m.attacked?m.af<40:att0;
+ if(att!==m.attacked){m.attacked=att;if(att)toast('A goblin is wrecking a sand mine! Squish it with a board or bucket.','warn');updateUI();}
+ if(!m.drown&&!att&&ticks%SPEW_EVERY===0)spew(m);}}
+
+// ---- goblins: they climb your castle and fling its sand away to the right ----
+let flagId=0,flagT=0,boatHint=false;const rain=[],ships=[];let shipAt=0;
+const goblins=[],flying=[],gore=[];let bloodMade=0,lastDrown=-999,gobT=0,gobHint=false,squished=0,lastSplat=-999;
+function gSolid(x,y){return x>=0&&x<W&&y>=0&&y<H&&solid(mat[index(x,y)]);}
+function gFree(x,y){if(x<0||x>=W)return false;for(let k=0;k<4;k++){const yy=y-k;if(yy<0||gSolid(x,yy))return false;}return true;}
+function spawnGoblin(){if(goblins.length>=Math.min(8,2+tideAt(tideT).cycle))return;
+ if(village.dead)return;
+ if(village.alive){goblins.push({x:CASTLE.cx,y:CASTLE.base,dir:-1,mode:'exit',t:0,target:null,wander:0,wdir:-1,climbed:0,prog:0,ship:false,castle:true});return;}   // out through the castle gate
+ const x=HOME-4;let y=0;while(y<H-2&&!gSolid(x,y+1))y++;   // sea goblins crawl up from the seabed
+ if(y>=H-2||!gFree(x,y))return;
+ goblins.push({x,y,dir:-1,mode:'walk',t:0,target:null,wander:0,wdir:-1,climbed:0,prog:0,ship:false});
+ if(!gobHint){gobHint=true;toast('Sea goblins! They crawl out of the sea to wreck your sand mines. Squish them with a board or bucket.','warn');}}
+function airNear(x,y,r){for(let rr=0;rr<=r;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==rr)continue;const xx=x+dx,yy=y+dy;if(xx>=0&&xx<W&&yy>=0&&yy<H&&mat[index(xx,yy)]===AIR)return index(xx,yy);}return -1;}
+function burst(g){                                  // a goblin pops into exactly 104 drops of blood, every one of which lands as red sand
+ const o=airNear(g.x,g.y-2,8),bx=o>=0?o%W:g.x,by=o>=0?((o/W)|0):g.y-2;
+ for(let k=0;k<104;k++){const a=rnd()*TAU,sp=2+Math.pow(rnd(),.6)*4.4;gore.push({x:bx,y:by,vx:Math.cos(a)*sp*1.1,vy:Math.sin(a)*sp-2.2,sh:(rnd()*16)|0,keep:true});}
+ for(let k=0;k<16;k++)gore.push({x:bx,y:by,vx:(rnd()-.5)*9,vy:-2-rnd()*4.5,gib:true});   // goblin bits
+ for(let dy=-3;dy<=2;dy++)for(let dx=-3;dx<=3;dx++){if(dx*dx+dy*dy>9)continue;const x=g.x+dx,y=g.y+dy;if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y),m=mat[i];if(m===SAND||m===GROUND||m===WOOD||m===BUCKET)blood[i]=Math.min(255,blood[i]+150);}}
+function splat(g){squished++;burst(g);
+ if(ticks-lastSplat>90){lastSplat=ticks;toast(squished>1?`Splat! ${squished} goblins squished`:'Splat! Goblin squished','good');}}
+function flyStep(list,onHit,bounce){for(const f of list){f.vy+=f.g||.13;f.age=(f.age||0)+1;const n=Math.max(1,Math.ceil(Math.max(Math.abs(f.vx),Math.abs(f.vy))));let px=f.x,py=f.y;
+ for(let k=0;k<n;k++){const nx=f.x+f.vx/n,ny=f.y+f.vy/n,ix=Math.round(nx),iy=Math.round(ny);
+  if(ix<0||ix>=W||iy>=H){if((f.keep||f.rock||bounce)&&iy<H){f.vx=-f.vx*.6;break;}if(bounce&&iy>=H){f.y=H-2;f.vy=-Math.abs(f.vy)*.3;break;}f.dead=true;break;}   // blood bounces off the screen edges
+  if(iy>=0&&f.rock&&mat[index(ix,iy)]===GOB){px=f.x=nx;py=f.y=ny;continue;}   // rocks sail clear of their own castle
+  if(iy>=0&&f.pass&&(f.age||0)<f.pass&&(mat[index(ix,iy)]===SAND||mat[index(ix,iy)]===WATER||(mat[index(ix,iy)]===GROUND&&iy<=floor[ix]+6))){px=f.x=nx;py=f.y=ny;continue;}   // blasted grains burst out through the sand around the crater
+  if(iy>=0&&mat[index(ix,iy)]!==AIR){if(f.keep&&(f.age||0)<14&&(mat[index(ix,iy)]===WOOD||mat[index(ix,iy)]===BUCKET)){px=f.x=nx;py=f.y=ny;continue;}onHit(f,ix,iy,Math.round(px),Math.round(py));f.dead=true;break;}
+  px=f.x=nx;py=f.y=ny;}}
+ for(let k=list.length-1;k>=0;k--)if(list[k].dead)list.splice(k,1);}
+// ---- the goblin castle: a tapering stone tower on its own dune across the sea, with a trebuchet on the roof ----
+const village={alive:false,dead:false,hp:120000,max:120000,x0:CASTLE.cx-24,x1:CASTLE.cx+24,py:CASTLE.base,zone:SEA_R+12,lastHit:-999};
+const waveGob={state:'man',x:0,y:0,t:0};let waveHint=false;
+const WMX=HOME+26,wmSurface=()=>{const s=surfaceAt(WMX);return s<0?tideAt(tideT).y:s;};
+function updateWaveGob(){if(!village.alive)return;const wy=wmSurface(),g=waveGob;
+ if(g.state==='man'){g.x=WMX+2;g.y=wy-13;}
+ if(g.state!=='dead'){for(let r=0;r<6;r++){const yy=g.y-r;if(yy<0||yy>=H)continue;for(const xx of [g.x-1,g.x,g.x+1]){const i=index(xx,yy),m=mat[i];if(m===WOOD||m===BUCKET){const o=objects.find(q=>q.id===owner[i]);if(movingObj(o)){g.state='dead';g.t=0;splat({x:g.x,y:g.y});
+   toast('You squished the wave machine goblin! The tide can\'t rise until another one takes over.','good');r=9;break;}}}}}
+ if(g.state==='dead'){if(++g.t>720){g.state='swim';g.x=SEA_R+14;g.y=wmSurface();g.t=0;if(!waveHint){waveHint=true;toast('A goblin is swimming out to the wave machine. Squish it before it gets there!','warn');}}}
+ else if(g.state==='swim'){const s2=surfaceAt(g.x);g.y=s2<0?wy:s2;if(++g.t%3===0)g.x--;if(g.x<=WMX+5){g.state='climb';g.x=WMX+5;g.t=0;}}
+ else if(g.state==='climb'){if(++g.t%6===0)g.y--;if(g.y<=wy-13){g.state='man';toast('A goblin hopped onto the wave machine. The tide is rising again.','warn');}}}
+const pebbles=[];   // rocks that have landed: they stay, rolling down into any hole
+function updatePebbles(){for(const p of pebbles){if(p.y>=H-1)continue;const b=mat[index(p.x,p.y+1)];if(b===AIR||b===WATER){if(b===AIR||ticks%3===0)p.y++;continue;}const i=index(p.x,p.y);if(mat[i]!==AIR&&mat[i]!==WATER){const j=airNear(p.x,p.y,6);if(j>=0){p.x=j%W;p.y=(j/W)|0;}}}}
+const mkTreb=x=>({x,ry:0,hx:0,ang:-.7,state:'load',t:0,fired:false,g:{state:'man',x:0,y:0,t:0}});
+const treb=mkTreb(CASTLE.cx-8),gunner=treb.g,trebs=[treb,mkTreb(CASTLE.cx-66),mkTreb(CASTLE.cx+62)],rocks=[];let rockHint=false,ladderHint=false;
+const roofY=()=>CASTLE.base-CASTLE.tall-17,hatchX=()=>CASTLE.cx+14,stationX=()=>treb.x+8;
+function buildVillage(){const cx=CASTLE.cx,base=CASTLE.base,top=base-CASTLE.tall,ry=roofY(),T0=24,TB=40;   // top and bottom half-widths of the tower
+ const set=(x,y,code)=>{if(x<0||x>=W||y<0||y>=H)return;const i=index(x,y);if(mat[i]===GROUND&&y>floor[x]+1)return;setCell(i,GOB,0,0,code);};
+ const hw=y=>Math.round(T0+(TB-T0)*(y-top)/(base-top));
+ const stone=(x,y,h)=>set(x,y,x>cx+Math.round(h*.25)?0:1);                  // the sun is on the right: the sea side is in shadow
+ const archWin=(x,y,w,h,code)=>{for(let yy=y;yy<y+h;yy++)for(let k=0;k<w;k++)if(yy>y||(k>0&&k<w-1)||w<3)set(x+k,yy,code);};
+ const cone=(x0,x1,yb,h)=>{for(let r=0;r<h;r++){const a=Math.round(r*(x1-x0)/2/h);for(let x=x0+a;x<=x1-a;x++)set(x,yb-r,5);}};
+ // the tapering stone tower, with mossy footings
+ for(let y=top;y<=base+3;y++){const h=hw(Math.min(y,base));for(let x=cx-h;x<=cx+h;x++){if(y>base-7&&rnd()<.05*(y-base+8))set(x,y,4);else stone(x,y,h);}}
+ // arches round the foot
+ for(let x=cx-TB+3;x<=cx+TB-4;x+=8){if(Math.abs(x+1-cx)<17)continue;archWin(x,base-6,3,6,7);}
+ // the great gate with a green lintel, flanked by two round gate towers
+ archWin(cx-6,base-17,13,18,7);for(let x=cx-7;x<=cx+7;x++){set(x,base-18,4);set(x,base-19,4);}
+ for(const gx of [cx-17,cx+10]){for(let y=base-28;y<=base;y++)for(let x=gx;x<gx+8;x++)set(x,y,gx<cx?1:0);
+  archWin(gx+3,base-24,2,3,2);archWin(gx+3,base-14,2,3,2);for(let x=gx-1;x<=gx+8;x++)set(x,base-29,9);cone(gx-1,gx+8,base-30,10);set(gx+3,base-40,8);set(gx+3,base-41,8);set(gx+4,base-40,8);}
+ // a mid band with an arcade of little dark arches beneath it
+ const mb=base-44;for(let x=cx-hw(mb)-2;x<=cx+hw(mb)+2;x++){set(x,mb,9);set(x,mb-1,9);}
+ for(let x=cx-hw(mb)+2;x<=cx+hw(mb)-3;x+=4)archWin(x,mb+2,2,4,7);
+ // rows of lit arched windows
+ for(const wy of [base-60,base-76])for(let x=cx-hw(wy)+4;x<=cx+hw(wy)-6;x+=7)archWin(x,wy,3,5,2);
+ // little houses clinging to the walls, on corbels, with orange roofs
+ const house=(x0,x1,y0,dark)=>{for(let y=y0;y<y0+7;y++)for(let x=x0;x<=x1;x++)set(x,y,dark?1:0);archWin(x0+2,y0+2,2,3,2);archWin(x1-3,y0+2,2,3,2);
+  for(let k=0;k<3;k++){set(dark?x0+k:x1-k,y0+7+k,dark?1:0);}cone(x0-1,x1+1,y0-1,5);};
+ house(cx-hw(base-38)-9,cx-hw(base-38)+1,base-38,1);house(cx-hw(base-66)-8,cx-hw(base-66)+1,base-66,1);house(cx-hw(base-86)-7,cx-hw(base-86)+1,base-86,1);
+ house(cx+hw(base-30)-1,cx+hw(base-30)+8,base-30,0);house(cx+hw(base-54)-1,cx+hw(base-54)+7,base-54,0);house(cx+hw(base-80)-1,cx+hw(base-80)+6,base-80,0);
+ // cornice, then the glowing two-tier window ring, then the roof with a parapet and a hatch
+ for(let x=cx-T0-2;x<=cx+T0+2;x++){set(x,top,9);set(x,top-1,9);}
+ for(let y=top-14;y<=top-2;y++)for(let x=cx-T0-1;x<=cx+T0+1;x++){const col=(x-cx+T0+1)%4!==0,win=col&&Math.abs(x-cx)<T0-1&&((y>=top-12&&y<=top-9)||(y>=top-6&&y<=top-4));set(x,y,win?2:y===top-8||y===top-7?9:x>cx+4?0:1);}
+ for(let x=cx-T0-4;x<=cx+T0+4;x++){set(x,top-15,9);set(x,top-16,9);}
+ for(let x=cx-T0-1;x<=cx+T0+1;x++)set(x,ry,x>=hatchX()-1&&x<=hatchX()+1?7:9);
+ for(let x=cx-T0-1;x<=cx+T0+1;x++)if(((x-cx+T0+1)>>1)%3===0||Math.abs(x-cx)>T0-1){set(x,ry-1,9);if(Math.abs(x-cx)>T0-1)set(x,ry-2,9);}
+ // cannons poking out of the ring and the mid band
+ for(const [y,len] of [[top-5,5],[mb+1,4]]){for(let k=1;k<=len;k++){set(cx-hw(Math.max(y,top))-1-k-(y<top?2:0),y,7);set(cx+hw(Math.max(y,top))+1+k+(y<top?2:0),y,7);}}
+ // corner turrets: a cone roof on the sea side, an onion dome on the sun side
+ for(const tx of [cx-T0-10,cx+T0+3]){for(let y=top-30;y<=top-2;y++)for(let x=tx;x<tx+8;x++)set(x,y,tx<cx?1:0);archWin(tx+3,top-24,2,4,2);archWin(tx+3,top-14,2,4,2);for(let x=tx-1;x<=tx+8;x++)set(x,top-31,9);
+  if(tx<cx){cone(tx-1,tx+8,top-32,12);for(let k=0;k<5;k++)set(tx+3,top-44-k,8);}
+  else{for(let y=-8;y<=0;y++)for(let x=-5;x<=5;x++)if(x*x/30+y*y/64<=1)set(tx+4+x,top-32+y,6);for(let k=0;k<6;k++)set(tx+4,top-41-k,8);CASTLE.flagX=tx+4;CASTLE.flagY=top-47;}}
+ treb.ry=ry;treb.hx=hatchX();
+ for(const t of trebs.slice(1)){let top=H;for(let x=t.x-9;x<=t.x+15;x++)top=Math.min(top,floor[x]);t.ry=top-1;t.hx=t.x+12;   // a stone platform dug into the hillside
+  for(let x=t.x-9;x<=t.x+15;x++)for(let y=t.ry;y<=floor[x]+1;y++)set(x,y,y===t.ry?(x>=t.hx-1&&x<=t.hx+1?7:9):x>t.x+3?0:1);}
+ trebs.forEach((t,k)=>{t.state='load';t.t=-k*150;t.ang=-.7;t.g.state='man';t.g.x=t.x+8;t.g.y=t.ry-1;t.g.t=0;});   // staggered so they don't all fire at once
+ village.alive=true;village.dead=false;village.hp=village.max;rocks.length=0;}
+// ---- the trebuchet: one goblin works it, lobbing tiny rocks across the sea at your tower ----
+function trebTarget(){if(peakX>=0&&height>.4)return [peakX+(rnd()-.5)*16,peakY+2+rnd()*8];const m=mines[(rnd()*mines.length)|0];if(m&&rnd()<.5)return [m.x+(rnd()-.5)*30,m.y-4];const x=120+rnd()*200;let y=0;while(y<H-1&&mat[index(x|0,y)]===AIR)y++;return [x,y];}
+function fireRock(t){const ty=t.ry-11,L=13,tx=t.x+Math.cos(t.ang)*L,tyy=ty-Math.sin(t.ang)*L,[gx,gy]=trebTarget(),dx=gx-tx,T=clamp(Math.round(Math.abs(dx)/2.5),60,170),g=.024;
+ const vy=(gy-tyy-g*T*(T+1)/2)/T;rocks.push({x:tx,y:tyy,vx:dx/T,vy,g,rock:true,trail:[]});
+ if(!rockHint){rockHint=true;toast('Incoming! The goblin castle\'s three trebuchets are lobbing rocks at your tower.','warn');}}
+function rockHit(f,ix,iy,px,py){const m=mat[index(ix,iy)];pebbles.push({x:clamp(px,0,W-1),y:clamp(py,0,H-1)});if(pebbles.length>120)pebbles.shift();
+ for(let k=0;k<45;k++){const a=-Math.PI*(.08+rnd()*.84),sp=1.2+rnd()*3.2;flying.push({x:clamp(px,0,W-1),y:clamp(py-1,0,H-1),vx:Math.cos(a)*sp+f.vx*.25,vy:Math.sin(a)*sp-.6,w:120,sh:(rnd()*16)|0,bd:0,tag:0,pass:6});}   // the rock bursts into a spray of new sand
+ if(m===WATER){for(let k=0;k<3;k++)bubbles.push({x:ix+(rnd()-.5)*2,y:iy+1,v:.25,ph:rnd()*TAU,big:false});return;}
+ let n=0;for(let dy=-9;dy<=9;dy++)for(let dx=-9;dx<=9;dx++){const d2=dx*dx+dy*dy;if(d2>81||n>=150)continue;const x=ix+dx,y=iy+dy;if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y);   // the rock blasts sand everywhere
+  if(mat[i]===SAND&&rnd()<1.35-d2/81){const d=Math.max(1,Math.sqrt(d2)),sp=2+rnd()*3.6;flying.push({x,y:y-1,vx:dx/d*sp+(f.vx<0?-.6:.6),vy:Math.min(dy/d*sp,0)-1.3-rnd()*1.6,w:wet[i],sh:shade[i],bd:blood[i],tag:playerSand[i],pass:10});clear(i);n++;}
+  else if(owner[i]){const o=objects.find(q=>q.id===owner[i]);if(o&&!o.kicked){o.kicked=1;o.vx+=f.vx*.25;o.vy-=.8;o.omega+=(rnd()-.5)*.12;}}}
+ for(const o of objects)o.kicked=0;
+ const L=camL();if(ix>=L&&ix<=L+cam.w)shake(1.4);}
+function updateTreb(){
+ if(!village.alive){flyStep(rocks,rockHit);updatePebbles();return;}   // rocks already in the air still land
+ const cyc=tideAt(tideT).cycle;
+ for(const t of trebs){const ry=t.ry,g=t.g,st=t.x+8;
+ // gunner: squished by anything heavy landing on it, replaced via the ladder a few seconds later
+ if(g.state!=='dead'&&g.y<ry){for(let r=0;r<5;r++){const yy=g.y-r;if(yy<0)continue;for(const xx of [g.x,g.x+1]){const m=mat[index(xx,yy)];if((m===WOOD||m===BUCKET)&&movingObj(objects.find(q=>q.id===owner[index(xx,yy)]))){g.state='dead';g.t=0;splat({x:g.x,y:g.y});toast('You squished a trebuchet goblin!','good');r=9;break;}}}}
+ if(g.state==='dead'){if(++g.t>200){g.state='climb';g.x=t.hx;g.y=ry+5;g.t=0;if(!ladderHint){ladderHint=true;toast('Another goblin is climbing the ladder to work the trebuchet!','warn');}}}
+ else if(g.state==='climb'){if(++g.t%7===0)g.y--;if(g.y<=ry-7){g.state='walk';g.y=ry-1;}}
+ else if(g.state==='walk'){if(++g.t%5===0)g.x+=Math.sign(st-g.x);if(g.x===st)g.state='man';}
+ // the throwing arm
+ const manned=g.state==='man';
+ if(t.state==='load'){if(manned&&++t.t>=Math.max(170,440-cyc*16)){t.state='fire';t.t=0;t.fired=false;}}
+ else if(t.state==='fire'){t.t++;t.ang=Math.min(1.95,t.ang+.04+t.t*.035);if(!t.fired&&t.ang>=1.62){t.fired=true;fireRock(t);}if(t.ang>=1.95){t.state='reset';t.t=0;}}
+ else{if(manned){t.ang-=.03;if(t.ang<=-.7){t.ang=-.7;t.state='load';t.t=0;}}}}
+ for(const f of rocks){f.trail.push(f.x,f.y);if(f.trail.length>6)f.trail.splice(0,2);}
+ flyStep(rocks,rockHit);updatePebbles();}
+function villageContacts(o,depth){const near=[[0,1],[1,0],[-1,0],[0,-1],[0,2],[0,3],[0,4],[1,2],[-1,2],[2,1],[-2,1]],out=[],under=new Set();   // the blow carries through a few pixels, or down a stack of items
+ for(const [dx,dy] of o.s){const x=o.x+dx,y=o.y+dy;for(const [nx,ny] of near){const xx=x+nx,yy=y+ny;if(xx<0||xx>=W||yy<0||yy>=H)continue;const j=index(xx,yy);if(mat[j]===GOB)out.push(j);else if(owner[j]&&owner[j]!==o.id)under.add(owner[j]);}}
+ if(!out.length&&depth>0)for(const id of under){const q=objects.find(z=>z.id===id);if(q){const r=villageContacts(q,depth-1);if(r.length)return r;}}
+ return out;}
+function hitVillage(o,sp){if(!village.alive||frame-(o.castleHitT||-999)<40)return;const touch=villageContacts(o,8);
+ if(!touch.length)return;
+ o.castleHitT=frame;const dmg=Math.round(sp*(o.kind==='boat'?12:o.kind==='bucket'?9:7));village.hp=Math.max(0,village.hp-dmg);village.lastHit=frame;
+ let n=Math.round(sp*12);for(const i0 of touch){if(n<=0)break;const cx=i0%W,cy=(i0/W)|0;for(let dy=-2;dy<=2&&n>0;dy++)for(let dx=-2;dx<=2&&n>0;dx++){const x=cx+dx,y=cy+dy;if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y);if(mat[i]===GOB&&rnd()<.5){clear(i);flying.push({x,y:y-1,vx:(rnd()-.5)*3,vy:-1-rnd()*2,w:150,sh:(rnd()*16)|0,bd:0,tag:0});n--;}}}
+ shake(Math.min(3,1+sp*.6));
+ o.vx=(rnd()<.5?-1:1)*(1.2+rnd());o.vy=-1.4-rnd()*.6;o.omega=(rnd()-.5)*.3;o.dropT=0;   // it bounces off the stonework
+ if(village.hp<=0)destroyVillage();else toast(`Direct hit! The goblin castle is down to ${Math.ceil(village.hp/village.max*100)}%`,'good');}
+function destroyVillage(){village.alive=false;village.dead=true;for(const t of trebs)if(t.g.state!=='dead'&&t.g.y<t.ry){t.g.state='dead';splat({x:t.g.x,y:t.g.y});}
+ for(let i=0;i<N;i++)if(mat[i]===GOB){if(rnd()<.12)flying.push({x:i%W,y:((i/W)|0)-1,vx:(rnd()-.5)*4,vy:-1-rnd()*3,w:200,sh:(rnd()*16)|0,bd:0,tag:0});setCell(i,SAND,200,40,(rnd()*16)|0,0);}
+ shake(3);toast('GOBLIN CASTLE DESTROYED!','big');toast('The trebuchet and the wave machine are silent. No more goblins will come.','good');updateUI();}
+
+// ---- goblin warships: sail in on the surface, ram through sand, run aground and unload 3 goblins ----
+function shipToBoat(sh){const cx=clamp(Math.round(sh.x),9,W-10),s=shapes.boat[0];   // the beached ship becomes a solid, grabbable boat
+ for(let up=0;up<14;up++){const cy=Math.round(sh.y)-1-up;let ok=true;for(const [dx,dy] of s){const x=cx+dx,y=cy+dy;if(x<0||x>=W||y<0||y>=H){ok=false;break;}const m=mat[index(x,y)];if(m!==AIR&&m!==WATER&&m!==SAND){ok=false;break;}}
+  if(ok){for(const [dx,dy] of s){const i=index(cx+dx,cy+dy);if(mat[i]===SAND)clear(i);}const o={id:nextId++,kind:'boat',x:cx,y:cy,fx:cx,fy:cy,a:0,s,ri:0,vx:0,vy:0,omega:0};objects.push(o);drawObject(o);return true;}}
+ return false;}
+function surfaceAt(x){x=clamp(Math.round(x),0,W-1);for(let y=0;y<H;y++){const m=mat[index(x,y)];if(m===AIR||m===WOOD||m===BUCKET||m===GOB)continue;return m===WATER?y:-1;}return -1;}
+function spawnShip(){let s=-1;for(let x=HOME+40;x>=HOME+28&&s<0;x--)s=surfaceAt(x);if(ships.length>=2||s<0){shipAt=ticks+120;return;}   // no sea to sail on yet: try again shortly
+ ships.push({x:HOME+40,y:s,crew:3,slots:[1,1,1],state:'sail',t:0,ram:0});toast('A goblin warship with a battering ram is sailing in!','warn');}
+// the moment a warship's ram strikes sand (and again when it runs aground) sand sprays out everywhere
+function ramBlast(cx,cy,power){let n=0;const R=Math.round(10*power+2);
+ for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d2=dx*dx+dy*dy;if(d2>R*R||n>=Math.round(220*power))continue;const x=cx+dx,y=cy+dy;if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y);
+  if(mat[i]===SAND&&rnd()<1.4-d2/(R*R)){const d=Math.max(1,Math.sqrt(d2)),sp=2.4+rnd()*4.8;flying.push({x,y:y-1,vx:dx/d*sp-1.4-rnd()*1.5,vy:Math.min(dy/d*sp,0)-2-rnd()*3.2,w:wet[i],sh:shade[i],bd:blood[i],tag:playerSand[i],pass:10});clear(i);n++;}}
+ const L=camL();if(cx>=L-20&&cx<=L+cam.w+20)shake(2.6*power);}
+function updateShips(){
+ for(const sh of ships){
+  if(sh.state!=='sink'&&sh.crew>0){const y=Math.round(sh.y),x0=Math.round(sh.x)-8;   // a board or bucket dropped on the deck squishes the crew
+   for(let k=0;k<3;k++){if(!sh.slots[k])continue;const gx=x0+3+k*4;if(gx<0||gx>=W)continue;let hit=false;
+    for(let r=4;r<=8&&!hit;r++){const yy=y-r;if(yy<0)continue;const i=index(gx,yy),m=mat[i];if(m===WOOD||m===BUCKET){const o=objects.find(q=>q.id===owner[i]);if(r<8||(o&&frame-(o.moved||0)<12))hit=true;}}
+    if(hit){sh.slots[k]=0;sh.crew--;splat({x:gx,y:y-4});}}}
+  if(sh.state==='sail'){
+   const s=surfaceAt(sh.x);if(s>=0)sh.y+=(s-sh.y)*.2;
+   const y=Math.round(sh.y),x0=Math.round(sh.x)-8;let blocked=false,ramming=false;
+   // the ram (rows y-3..y, a few cells ahead of the bow) smashes sand and shoves boards and buckets
+   for(let dx=1;dx<=9&&!blocked;dx++)for(let r=-1;r<7;r++){const xx=x0-dx,yy=y-r;if(xx<0||xx>=W||yy<0||yy>=H)continue;const i=index(xx,yy),m=mat[i];
+    if(m===SAND&&dx<=9){ramming=true;if(!sh.hitSand){sh.hitSand=true;ramBlast(xx,yy,1);}if(rnd()<Math.min(1,1.6-dx*.12)){const w=wet[i],shd=shade[i],bd=blood[i],tg=playerSand[i];clear(i);flying.push({x:xx,y:yy-1,vx:-1.6-rnd()*5.2,vy:-3.2-rnd()*5,w,sh:shd,bd,tag:tg,pass:4});if(rnd()<.03)shake(1);}}   // the ram smashes a big hole, twice as hard
+    else if((m===WOOD||m===BUCKET)&&dx<=4){const o=objects.find(q=>q.id===owner[i]);if(o&&!o.rammed){o.rammed=1;o.vx-=1.4;o.vy-=.5;o.omega+=(rnd()-.5)*.15;}ramming=true;}
+    else if((m===GROUND||m===MINE)&&dx<=2)blocked=true;}
+   if(x0>=0&&x0+4<W&&(mat[index(x0+3,Math.min(H-1,y+1))]===GROUND||s<0))blocked=true;     // scraped the seabed
+   for(const o of objects)o.rammed=0;
+   for(let yy=y-9;yy<=y+1;yy++)for(let xx=x0-10;xx<=x0+18;xx++){if(xx<0||xx>=W||yy<0||yy>=H)continue;const id=owner[index(xx,yy)];if(id){const o=objects.find(q=>q.id===id);if(o&&!(grabbed&&grabbed.o===o)){if(frame-(o.looseT||-999)>20){o.vx-=1.6;o.vy-=.6;o.omega+=(rnd()-.5)*.1;}o.looseT=frame;}}}   // the ship knocks every item it touches loose
+   if(blocked||sh.x<60){sh.state='aground';sh.t=0;ramBlast(Math.round(sh.x)-12,Math.round(sh.y)-2,.8);toast('The goblin ship ran aground! Its crew is charging your mines.','warn');}
+   else sh.x-=ramming?.07:.22;
+  }else if(sh.state==='aground'){
+   sh.t++;
+   if(sh.crew>0&&sh.t%20===0){const k=sh.slots.lastIndexOf(1);sh.slots[k]=0;sh.crew--;const y=Math.round(sh.y)-4,x0=Math.round(sh.x)-8,gx=clamp(x0+3+k*4,1,W-2);   // leap off the bow
+    goblins.push({x:gx,y:Math.max(4,y),dir:-1,mode:'jump',fx:gx,fy:Math.max(4,y),vx:-.8-rnd()*.5,vy:-1.6-rnd()*.6,t:0,target:null,wander:0,wdir:-1,climbed:0,prog:0,ship:true});}
+   if(sh.crew===0&&sh.t>80&&shipToBoat(sh)){sh.dead=true;if(!boatHint){boatHint=true;toast('The empty goblin ship is yours now. Grab it and use it like a heavy plank.','good');}}
+   if(sh.t>1200){sh.state='sink';sh.t=0;}
+  }else{sh.t++;sh.y+=.05;if(sh.t%6===0)bubbles.push({x:sh.x+(rnd()-.5)*12,y:sh.y-1,v:.2+rnd()*.2,ph:rnd()*TAU,big:rnd()<.3});if(sh.t>240)sh.dead=true;}
+ }
+ for(let k=ships.length-1;k>=0;k--)if(ships[k].dead)ships.splice(k,1);
+}
+// ---- tunnel goblins: burrow under the beach toward your mines; their tunnels cave in behind them and everything above sinks ----
+const tunnel=new Uint8Array(N),diggers=[],tunSegs=[];let digT=0,digHint=false,liftHint=false;
+function spawnDigger(){if(diggers.length>=2||!mines.length)return;const x=HOME-22;const y=Math.min(H-3,floor[x]+7);
+ diggers.push({x,y,dir:-1,t:0,wetT:0,dead:false});if(!digHint){digHint=true;toast('A tunnel goblin is digging under the beach toward a sand mine! Dig it out with the shovel, flood it, or drop something on it.','warn');}}
+function digAt(d){const lift=new Set();for(let yy=d.y-9;yy<=d.y;yy++)for(let xx=d.x-1;xx<=d.x+1;xx++){if(xx<0||xx>=W||yy<0||yy>=H)continue;const i=index(xx,yy),m=mat[i];
+  if(owner[i]){lift.add(owner[i]);continue;}if(yy<d.y-3)continue;
+  if(m===GROUND){clear(i);tunnel[i]=1;}
+  else if(m===SAND){const j=airNear(clamp(xx-d.dir*4,0,W-1),yy,6);if(j>=0&&j!==i){const w=wet[i],c=pack[i],sh=shade[i],bd=blood[i],tg=playerSand[i];clear(i);setCell(j,SAND,w,c,sh,tg);blood[j]=bd;}tunnel[i]=1;}   // sand is shoved back down the tunnel, never lost
+  else if(m===AIR)tunnel[i]=1;}
+ for(const id of lift){const o=objects.find(q=>q.id===id);if(o&&!(grabbed&&grabbed.o===o)&&rnd()<.6&&pose(o,o.fx,o.fy-1,o.a,true)){d.hold=3;for(const [dx,dy] of o.s){const xx=o.x+dx,yy=o.y+dy+1;if(xx<0||xx>=W||yy>=H||yy>=d.y-3)continue;const j=index(xx,yy);if(mat[j]===AIR)setCell(j,SAND,170,150,(rnd()*16)|0,0);}   /* dirt packed in underneath keeps it up */if(!liftHint){liftHint=true;toast('A tunnel goblin is heaving one of your items up from below!','warn');}}}   // dug under a still item: it slowly rises
+ tunSegs.push({x:d.x,y:d.y,t:ticks+420+((rnd()*240)|0)});}
+// a cave-in: the packed beach over the tunnel turns loose and drops into it, so everything on top sinks
+function collapseSeg(sg){for(let xx=sg.x-2;xx<=sg.x+2;xx++){if(xx<0||xx>=W)continue;let n=0;
+  for(let yy=sg.y-3;yy>=Math.max(0,floor[xx]-1);yy--){const i=index(xx,yy);if(mat[i]===GROUND){setCell(i,SAND,150,90,shade[i],0);n++;}}
+  for(let yy=sg.y-3;yy<=sg.y;yy++){const i=index(xx,clamp(yy,0,H-1));tunnel[i]=0;}
+  floor[xx]=Math.max(floor[xx],Math.min(H-2,sg.y+1));}}   // solid beach now starts under the old tunnel
+function killDigger(d,how){if(d.dead)return;d.dead=true;splat({x:d.x,y:d.y});if(how)toast(how,'good');}
+function updateDiggers(){
+ if(tideAt(tideT).cycle>=3&&++digT>=Math.max(1200,2400-tideAt(tideT).cycle*80)){digT=0;spawnDigger();}
+ for(let k=tunSegs.length-1;k>=0;k--)if(ticks>=tunSegs[k].t){collapseSeg(tunSegs[k]);tunSegs.splice(k,1);}
+ for(const d of diggers){if(d.dead)continue;
+  // squished by an item pushed into it, or drowned when its tunnel floods
+  let hit=false,wetNow=false;for(let r=0;r<4;r++){const i=index(d.x,d.y-r),m=mat[i];if((m===WOOD||m===BUCKET)&&movingObj(objects.find(q=>q.id===owner[i])))hit=true;if(m===WATER)wetNow=true;}
+  if(hit){killDigger(d,'You squished a tunnel goblin!');continue;}
+  if(wetNow){if(++d.wetT>90){killDigger(d,'A tunnel goblin drowned in its flooded tunnel!');continue;}}else d.wetT=0;
+  if(++d.t<8)continue;d.t=0;
+  if(d.hold>0){d.hold--;digAt(d);continue;}   // working under an item: stays put a moment, heaving it up
+  let tgt=null,bd=1e9;for(const m of mines){const dd=Math.abs(m.x-d.x);if(dd<bd){bd=dd;tgt=m;}}
+  if(!tgt){d.x+=d.dir;digAt(d);continue;}
+  d.dir=tgt.x<d.x?-1:1;
+  if(Math.abs(tgt.x-d.x)<=1){   // right under the mine: cave it in and climb out to wreck it
+   const cy=Math.min(H-2,tgt.y+5);for(let xx=tgt.x-6;xx<=tgt.x+6;xx+=2){d.x=xx;d.y=cy;digAt(d);}d.x=tgt.x;   // hollow out a chamber under the whole mine
+   for(let k=tunSegs.length-1;k>=0;k--)if(Math.abs(tunSegs[k].x-tgt.x)<=8){collapseSeg(tunSegs[k]);tunSegs.splice(k,1);}
+   const j=airNear(d.x+3,Math.max(1,floor[d.x]-6),14);d.dead=true;
+   if(j>=0)goblins.push({x:j%W,y:(j/W)|0,dir:-1,mode:'fall',t:0,target:null,wander:0,wdir:-1,climbed:0,prog:0,ship:false});
+   toast('A tunnel goblin broke out under a sand mine!','warn');continue;}
+  const want=Math.abs(tgt.x-d.x)<12?Math.min(H-3,tgt.y+5):Math.min(H-3,floor[d.x+d.dir]+7);   // stay about 1.5m under the beach, then come up under the mine
+  d.x+=d.dir;if(d.y<want)d.y++;else if(d.y>want)d.y--;digAt(d);}
+ for(let k=diggers.length-1;k>=0;k--)if(diggers[k].dead)diggers.splice(k,1);}
+function drawDiggers(){for(const d of diggers){gobSprite(d.x,d.y,GOB_SPR.climb,d.dir);if((frame>>2)&1)px(d.x+d.dir*2,d.y-1-(frame&1),rgb(150,110,70));}}
+function updateGoblins(){
+ if(shipAt&&ticks>=shipAt){shipAt=0;if(!village.dead)spawnShip();}
+ updateShips();updateTreb();updateWaveGob();updateDiggers();
+ if(elapsed>25&&++gobT>=(village.alive?7:Math.max(8,22-2*tideAt(tideT).cycle))*60){gobT=0;spawnGoblin();}
+ for(const g of goblins){
+  // a board or bucket moved onto the goblin: squish
+  let hit=false,inside=false;for(let k=0;k<7;k++){const yy=g.y-k;if(yy>=0){const i=index(g.x,yy),m=mat[i];if(m===WOOD||m===BUCKET){const o=objects.find(q=>q.id===owner[i]);if(movingObj(o)){hit=true;break;}if(k<4)inside=true;}}}   // only an item on the move squishes
+  if(hit){splat(g);g.dead=true;continue;}
+  if(inside){let best=null;for(let r=1;r<=8&&!best;r++)for(const [dx,dy] of [[0,-r],[-r,0],[r,0],[-r,-r],[r,-r]])if(gFree(g.x+dx,g.y+dy)){best=[g.x+dx,g.y+dy];break;}if(best){g.x=best[0];g.y=best[1];g.mode='fall';}continue;}   // a still item ended up over it: it squeezes out instead of bursting
+  if(rnd()<.035){let o=null;for(let k=-1;k<4&&!o;k++)for(const dx of [-1,0,1]){if(k<0&&dx)continue;const xx=g.x+dx,yy=k<0?g.y+1:g.y-k;if(xx<0||xx>=W||yy<0||yy>=H)continue;const id=owner[index(xx,yy)];if(id){o=objects.find(q=>q.id===id);if(o)break;}}   // touching an item: now and then it gets jostled a pixel
+   if(o&&!(grabbed&&grabbed.o===o)&&rnd()<6/(6+(o.str||0))){const d=Math.sign(o.x-g.x)||(rnd()<.5?-1:1);pose(o,o.fx+d,o.fy-(rnd()<.3?1:0),o.a+(rnd()-.5)*.06,true);}}
+  if(g.mode==='exit'){if(++g.t%5===0)g.x--;if(g.x<CASTLE.cx-42){g.mode='fall';let y=g.y;while(y>4&&!gFree(g.x,y))y--;g.y=y;}continue;}   // marching out of the gate, in front of the castle
+  // mid-jump: fly along an arc, landing on whatever it hits (or splashing into water)
+  if(g.mode==='jump'){g.vy+=.13;const n=Math.max(1,Math.ceil(Math.max(Math.abs(g.vx),Math.abs(g.vy))));
+   for(let k=0;k<n;k++){let fx=g.fx+g.vx/n,ix=Math.round(fx);const fy=g.fy+g.vy/n,iy=Math.round(fy);
+    if(ix!==g.x&&!gFree(ix,g.y)){fx=g.x;ix=g.x;}                       // pressed against a wall: keep rising, slip over once clear
+    if(!gFree(ix,iy)){if(iy>g.y){g.mode='walk';g.t=0;g.fx=g.x;}else g.vy=0;break;}   // landed, or hit its head
+    g.fx=fx;g.fy=fy;g.x=ix;g.y=iy;
+    if(g.vy>0&&mat[index(ix,iy)]===WATER){g.mode='walk';g.t=0;break;}}  // splash
+   if(g.y>=H-2)g.dead=true;continue;}
+  // in the water: sea goblins bob on the surface in floaties; ship goblins can't swim and drown
+  const wetNow=mat[index(g.x,g.y)]===WATER||(g.y>=1&&mat[index(g.x,g.y-1)]===WATER);
+  if(wetNow&&g.mode!=='climb'){
+   if(g.ship){g.wetT=(g.wetT||0)+1;if(ticks%3===0&&g.y<H-2&&!gSolid(g.x,g.y+1))g.y++;if(g.wetT%5===0)bubbles.push({x:g.x+(rnd()-.5)*3,y:g.y-2,v:.2+rnd()*.2,ph:rnd()*TAU,big:rnd()<.3});
+    if(g.wetT>45){burst(g);g.dead=true;if(ticks-lastDrown>120){lastDrown=ticks;toast('A ship goblin fell in the sea, drowned and burst!','good');}}continue;}
+   g.mode='swim';let top=g.y;while(top>0&&mat[index(g.x,top-1)]===WATER)top--;
+   if(g.y>top){if(ticks%2===0)g.y--;continue;}                                       // floating up to the surface
+   if(++g.t<(g.castle&&g.x>HOME-30?3:8))continue;g.t=0;   // castle goblins paddle hard across the open sea
+   let tgt=null,bd=1e9;for(const m of mines){const dd=Math.abs(m.x-g.x);if(dd<bd){bd=dd;tgt=m;}}
+   g.dir=g.wander>0?g.wdir:tgt?(tgt.x>g.x?1:-1):g.dir;if(g.wander>0)g.wander-=8;
+   const d=g.dir,nx=g.x+d;if(nx<1||nx>=W-1){g.dir=-d;continue;}
+   if(gFree(nx,g.y))g.x=nx;                                                          // paddle along the surface
+   else if(gFree(nx,g.y-1)){g.x=nx;g.y--;g.mode='walk';}                             // clamber out onto the shore
+   else if(gFree(nx,g.y-2)){g.x=nx;g.y-=2;g.mode='walk';}
+   else if(gFree(g.x,g.y-1)){g.mode='climb';g.cd=d;g.y--;g.climbed=1;g.t=0;}         // a wall rising out of the sea: climb it
+   else{g.dir=-d;g.wdir=-d;g.wander=120+((rnd()*240)|0);}
+   continue;}
+  g.wetT=0;
+  // climbing: hug the wall, go up until it's possible to step over the top, let go at an overhang
+  if(g.mode==='climb'){const cd=g.cd||g.dir;
+   let touch=gSolid(g.x,g.y+1)||gSolid(g.x,g.y-4);for(let k=-1;k<=4&&!touch;k++)touch=gSolid(g.x+cd,g.y-k);
+   if(!touch){g.mode='fall';continue;}   // the wall crumbled away
+   if(++g.t<6)continue;g.t=0;
+   if(gFree(g.x+cd,g.y)){g.x+=cd;g.mode='walk';g.climbed=0;}
+   else if(gFree(g.x,g.y-1)&&gFree(g.x+cd,g.y-1)){g.y--;g.x+=cd;g.mode='walk';g.climbed=0;}
+   else if(gFree(g.x,g.y-1)&&(g.climbed||0)<160){g.y--;g.climbed=(g.climbed||0)+1;}
+   else if((g.climbed||0)<160&&gFree(g.x-cd,g.y-1)){g.x-=cd;g.y--;g.climbed=(g.climbed||0)+1;}
+   else if((g.climbed||0)<160&&gFree(g.x-2*cd,g.y-1)&&gFree(g.x-cd,g.y)){g.x-=2*cd;g.y--;g.climbed=(g.climbed||0)+1;}   // even a steeply leaning face   // an overhanging, inclined face: lean back and keep climbing along it
+   else{g.mode='walk';g.dir=-cd;g.wdir=-cd;g.wander=120+((rnd()*300)|0);g.climbed=0;}   // overhang or too tall: let go and wander off for a bit
+   continue;}
+  if(!gSolid(g.x,g.y+1)){if(ticks%2===0){if(g.y>=H-2){g.dead=true;continue;}g.y++;g.mode='fall';}continue;}
+  if(g.wander>0)g.wander--;
+  // head for the nearest sand mine; next to it, wreck it (the mine stops working)
+  let tgt=null,bd=1e9;for(const m of mines){const dd=Math.abs(m.x-g.x)+Math.abs(m.y-g.y)*.5;if(dd<bd){bd=dd;tgt=m;}}
+  g.target=tgt;
+  if(!(g.wander>0)&&tgt&&Math.abs(tgt.x-g.x)<=6&&Math.abs(tgt.y-g.y)<=9){g.mode='attack';g.dir=tgt.x>g.x?1:-1;continue;}
+  if(++g.t<7)continue;g.t=0;
+  g.dir=g.wander>0?g.wdir:tgt?(tgt.x>g.x?1:-1):g.dir;
+  const d=g.dir,nx=g.x+d;g.mode='walk';
+  const giveUp=()=>{g.wdir=-d;g.wander=120+((rnd()*300)|0);g.dir=-d;g.climbed=0;g.prog=0;};   // turn round for a while, then try again
+  const jump=(k,vx)=>{g.mode='jump';g.fx=g.x;g.fy=g.y;g.vx=vx;g.vy=-Math.sqrt(2*.13*(k+1.5));};
+  if(nx<1||nx>=W-1){giveUp();continue;}
+  // making no headway in any direction? -> wander off
+  if(g.px0===undefined){g.px0=g.x;g.py0=g.y;}g.prog=(g.prog||0)+1;
+  if(g.prog>=16){const moved=Math.abs(g.x-g.px0)+Math.abs(g.y-g.py0);g.prog=0;g.px0=g.x;g.py0=g.y;if(moved<3){giveUp();continue;}}
+  if(gFree(nx,g.y)){g.x=nx;if(rnd()<.04&&gFree(g.x,g.y-3))jump(2,d*.5);}            // walk (with the odd happy hop)
+  else if(gFree(nx,g.y-1)){g.x=nx;g.y--;}
+  else if(gFree(nx,g.y-2)){g.x=nx;g.y-=2;}
+  else if(gFree(nx,g.y-3)){g.x=nx;g.y-=3;}
+  else{let k=4;while(k<=14&&!(gFree(nx,g.y-k)&&gFree(g.x,g.y-k)))k++;               // can it jump the ledge?
+   if(k<=14){let clear=true;for(let j=1;j<=k;j++)if(!gFree(g.x,g.y-j))clear=false;if(clear){jump(k,d*.7);continue;}}
+   if(gFree(g.x,g.y-1)){g.mode='climb';g.cd=d;g.y--;g.climbed=1;g.t=0;}            // start climbing the wall face
+   else if(gFree(g.x-d,g.y-1)){g.mode='climb';g.cd=d;g.x-=d;g.y--;g.climbed=1;g.t=0;}   // the face leans over it: start climbing it at an angle
+   else giveUp();}
+ }
+ for(let k=goblins.length-1;k>=0;k--)if(goblins[k].dead)goblins.splice(k,1);
+ // flung grains land as sand where they hit
+ flyStep(flying,(f,ix,iy,px,py)=>{const hit=index(ix,iy);
+  const tg=f.tag===undefined?1:f.tag;if(mat[hit]===WATER){setCell(hit,SAND,230,32,f.sh,tg);blood[hit]=f.bd;return;}
+  let i=px>=0&&px<W&&py>=0&&py<H&&mat[index(px,py)]===AIR?index(px,py):airNear(clamp(px,0,W-1),clamp(py,0,H-1),12);if(i<0)i=airNear(clamp(ix,0,W-1),clamp(iy-6,0,H-1),30);   // every grain lands somewhere: none are lost
+  if(i>=0){setCell(i,SAND,f.w,f.tag===0?125:60,f.sh,tg);blood[i]=f.bd;}},true);
+ // blood droplets stain whatever they land on
+ flyStep(gore,(f,ix,iy,px,py)=>{if(f.gib)return;const i=index(ix,iy),m=mat[i];   // every droplet lands as a grain of red sand
+  if(m===WATER){setCell(i,SAND,230,32,f.sh,1);blood[i]=255;bloodMade++;return;}
+  blood[i]=Math.min(255,blood[i]+60);
+  const j=(px>=0&&px<W&&py>=0&&py<H&&mat[index(px,py)]===AIR)?index(px,py):(airNear(clamp(px,0,W-1),clamp(py,0,H-1),6)>=0?airNear(clamp(px,0,W-1),clamp(py,0,H-1),6):airNear(clamp(px,0,W-1),clamp(py,0,H-1),22));
+  if(j>=0){setCell(j,SAND,120,70,f.sh,1);blood[j]=255;bloodMade++;}});
+}
+
+// ---- flotsam: boards and buckets drift in on the waves ----
+function spawnDrift(bonus){const kind=(driftN+1)%3===0?'bucket':'board';
+ if((!bonus&&objects.filter(o=>o.drift).length>=3)||objects.length>=10)return false;            // don't flood the surf with junk
+ for(const x of [HOME-26,HOME-34,HOME-42,HOME-22]){let y=0;while(y<H&&mat[index(x,y)]!==WATER)y++;if(y>=H-4)continue;
+  const s=shapes[kind][0],yy=y+(kind==='board'?0:-3);
+  if(fits(s,x,yy)){const o={id:nextId++,kind,x,y:yy,fx:x,fy:yy,a:0,s,ri:0,vx:-1.2,vy:0,omega:0,drift:true};objects.push(o);drawObject(o);driftN++;toast(`A ${kind} is washing in with the waves!`,'tide');return true;}}
+ return false;}
+
+// ---- the sponge: slowly soaks up water under its cursor ----
+function sponge(){const rr=radius,flow=1+Math.floor(radius*.4);let got=0;
+ for(let t=0;t<flow*6&&got<flow;t++){const a=rnd()*TAU,d=Math.sqrt(rnd())*rr,x=Math.round(pointer.x+Math.cos(a)*d),y=Math.round(pointer.y+Math.sin(a)*d);if(x<0||x>=W||y<0||y>=H)continue;const i=index(x,y);
+  if(mat[i]===WATER){clear(i);got++;}else if(mat[i]===SAND&&wet[i]>110)wet[i]-=6;}}
+
+// ---- tools ----
+function pour(){                                     // sand trickles: only a few grains per tick, more with bigger brushes
+ const flow=1+Math.floor((radius-2)*.45),cy=ceilY();let placed=0;
+ for(let t=0;t<flow*5&&placed<flow;t++){
+  const f=rnd(),bx=pointer.px+(pointer.x-pointer.px)*f,by=pointer.py+(pointer.y-pointer.py)*f,a=rnd()*TAU,d=Math.sqrt(rnd())*radius;
+  const x=Math.round(bx+Math.cos(a)*d),y=Math.round(by+Math.sin(a)*d);
+  if(bag<=0)break;
+  if(x<0||x>=W||y<=cy||y>=H)continue;const i=index(x,y);
+  const red=redBag>0;                              // goblin blood sand pours out first
+  if(mat[i]===AIR){setCell(i,SAND,105+((rnd()*20)|0),120+((rnd()*33)|0),(rnd()*16)|0,1);placed++;bag--;if(red){redBag--;blood[i]=230;}}
+  else if(mat[i]===WATER&&rnd()<.2){setCell(i,SAND,230,32,(rnd()*16)|0,1);placed++;bag--;if(red){redBag--;blood[i]=230;}}
+ }
+ if(bag<=0&&ticks-lastWarn>120){lastWarn=ticks;toast('Your bag is empty. Shovel up some sand (right-click) to pour more.','warn');}
+ if(pointer.y<=cy&&ticks-lastWarn>120){lastWarn=ticks;toast(level<VIEWS.length-1?`That's above the sky limit. It rises at tide ${2*level+3}.`:"That's the top of the sky!",'warn');}
+}
+function brushAt(x,y,kind){if(kind!=='dig')return;let rr=radius,rr2=rr*rr,removed=new Set(),full=false;
+ for(const d of diggers)if(!d.dead&&Math.hypot(d.x-x,d.y-2-y)<=rr+2)killDigger(d,'You dug out a tunnel goblin!');
+ // the shovel scoops every grain under its cursor into your bag (beach sand too, a few metres down), until the bag is full
+ for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){if(dx*dx+dy*dy>rr2)continue;let xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;let i=index(xx,yy),m=mat[i];
+  if(village.alive&&xx>=village.zone){if((m===SAND||m===GROUND)&&ticks-lastZone>150){lastZone=ticks;toast("You can't dig on the goblins' side. Destroy their castle first!",'warn');}continue;}
+  if(m===SAND||(m===GROUND&&yy<=floor[xx]+24)){if(bag<bagCap){bag++;if(m===SAND&&blood[i]>90)redBag++;clear(i);}else full=true;}}
+ if(full&&ticks-lastFull>120){lastFull=ticks;toast(`Bag full (${bagCap}). Pour some out, or wait for the next tide to raise the limit.`,'warn');}
+ if(removed.size){objects=objects.filter(o=>{if(removed.has(o.id)){if(grabbed&&grabbed.o===o)dropGrab();eraseObject(o);inv[o.kind]++;toast(`${o.kind==='board'?'Board':'Bucket'} back in your bag`);return false}return true});updateUI();}}
+function paint(){if(!pointer.down&&!pointer.right)return;let kind=pointer.right?'dig':tool;if(kind==='board'||kind==='bucket'||kind==='grab'||grabbed)return;
+ if(kind==='sand'){pour();pointer.px=pointer.x;pointer.py=pointer.y;return}
+ if(kind==='sponge'){sponge();pointer.px=pointer.x;pointer.py=pointer.y;return}
+ if(kind==='mine')return;
+ let dx=pointer.x-pointer.px,dy=pointer.y-pointer.py,len=Math.hypot(dx,dy),n=Math.max(1,Math.min(30,Math.ceil(len/Math.max(1,radius*.6))));for(let k=1;k<=n;k++)brushAt(Math.round(pointer.px+dx*k/n),Math.round(pointer.py+dy*k/n),kind);pointer.px=pointer.x;pointer.py=pointer.y;}
+
+// ---- progression ----
+function measure(){let top=0,px=-1,py=0;for(let x=12;x<HOME-30;x++){for(let y=5;y<floor[x]-2;y++){let i=index(x,y);if(mat[i]!==SAND||!playerSand[i])continue;   // only sand you poured counts as your tower
+ let support=mat[i+W]===SAND||solid(mat[i+W]);let nearby=(mat[i-1]===SAND?1:0)+(mat[i+1]===SAND?1:0)+(mat[i-W]===SAND?1:0);if(!support||nearby<1)continue;let count=0;for(let dx=-2;dx<=2;dx++)for(let dy=0;dy<3;dy++)if(mat[i+dx+dy*W]===SAND)count++;if(count>=7){const h=(floor[x]-y)/5;if(h>top){top=h;px=x;py=y;}break}}}
+ height=top;peakX=px;peakY=py;if(height>best){best=height;try{localStorage.setItem('sandtide.best',best.toFixed(1))}catch(e){}}
+ let goal=goals[goalIndex]??(28+(goalIndex-goals.length+1)*4);
+ if(height>=goal){holdGoal+=.2;if(holdGoal>=1.2){const n=goalIndex>=4?2:1;bonusDrift+=n;goalIndex++;holdGoal=0;toast(`${goal}m tower! ${n>1?'2 extra items are':'An extra item is'} on the way with the waves`,'good');}}else holdGoal=0;}
+function onNewTide(c){
+ if(c%3===0)shipAt=ticks+((3+rnd()*10)*60|0);              // a goblin warship every 3 tides
+ if(c%6===0)rainAt=ticks+((5+rnd()*15)*60|0);              // a rain shower once every 6 tides
+ bagCap+=BAG_STEP;toast(`Your sand bag can now hold ${bagCap}`,'good');
+ const nb=Math.min(BRUSHES.length-1,c-1);
+ if(nb>brushMax){brushMax=nb;bIdx=nb;radius=BRUSHES[nb];{const g=1+Math.floor((radius-2)*.45);toast(`Bigger brush unlocked: ${radius}px, ${g} grain${g>1?'s':''} at a time`,'good');}}
+ const nl=Math.min(VIEWS.length-1,Math.floor((c-1)/2));
+ if(nl>level){level=nl;toast(`New height unlocked: ${limitM()}m`,'big');toast('Zoom out (+) to see the new sky','tide');$('zOut').classList.add('glow');
+  if(level%2===0&&addMine(HOME-VIEWS[level]+18,ceilY()+12))toast('You spotted another sand mine in the new land!','good');
+  if(level===VIEWS.length-1&&!village.alive&&!village.dead){buildVillage();spotted=true;toast('ENEMY SPOTTED! A goblin castle stands on the far beach.','big');toast('The sky limit is now 60m! Zoom out once more (+) to see both castles and all that new sky.','big');$('zOut').classList.add('glow');toast('Click the arrow on the right to look. Drag a board, bucket or boat onto the arrow to carry it over and drop it on the castle.','tide');}}
+ else toast(`Tide ${c} is coming in higher, with stronger waves`,'tide');
+}
+function step(){frame++;ticks++;elapsed+=STEP;
+ if(!(village.alive&&waveGob.state!=='man'&&tideAt(tideT).incoming))tideT+=STEP;   // with nobody at the wave machine, the tide can't rise
+ const tide=tideAt(tideT);
+ if(tide.cycle!==lastCycle){lastCycle=tide.cycle;onNewTide(tide.cycle);}
+ waveLevel=tide.cycle<=11?tide.cycle-1:Math.min(25,10+(tide.cycle-11)*.6);   // waves keep strengthening every tide, a little slower after tide 11
+ wavePh+=TAU/(6*60);const surge=Math.sin(wavePh);
+ if(surgePrev<.5&&surge>=.5){if(!village.dead&&(!village.alive||waveGob.state==='man'))waveKick=Math.min(420,Math.round(40+16*waveLevel+20*tide.a));if(bonusDrift>0&&spawnDrift(true))bonusDrift--;else if(++waveCount>=DRIFT_EVERY&&tide.incoming&&spawnDrift())waveCount=0;}
+ surgePrev=surge;
+ tide.wave=village.dead?0:Math.round(1.5*(2+waveLevel*1.5)*(.4+.6*tide.a)*(.5+.5*surge));   // 50% more water in every wave
+ paint();reservoir(tide);updateMine();updateGoblins();
+ if(rainAt&&ticks>=rainAt){rainAt=0;rainT=240;toast('Rain shower!','tide');}
+ if(rainT>0){rainT--;const cw=cam.w,vy=Math.max(0,Math.floor(camT()));for(let k=0;k<(cw>HOME?5:3);k++)rain.push({x:camL()+rnd()*(cw+20),y:vy+rnd()*4,vx:-.5,vy:2.6+rnd()});}
+ flyStep(rain,(f,ix,iy,px,py)=>{if(mat[index(ix,iy)]===WATER)return;if(px>=0&&px<W&&py>=0&&py<H&&mat[index(px,py)]===AIR)setCell(index(px,py),WATER,0,0,(rnd()*12)|0);});
+ if(ticks%10===0){let best=null,by=1e9;for(const o of objects)if(o.kind==='board'){let t=1e9;for(const [,dy] of o.s)t=Math.min(t,o.y+dy);if(t<by){by=t;best=o;}}   // the highest board earns a flag after 5 s
+  const id=best?best.id:0;if(id!==flagId){flagId=id;flagT=ticks;}}if(ticks%3===0)seep(tide);if(ticks%2===0)updateObjects(tide);
+ for(let y=H-2;y>=0;y--){let flip=((y+ticks)&1)?1:-1;for(let a=0;a<W;a++){let x=flip===1?a:W-1-a;let i=index(x,y),m=mat[i];if(stamp[i]===frame)continue;if(m===SAND)updateSand(i,x,y,rnd()<.5?-1:1,tide);else if(m===WATER)updateWater(i,x,y,rnd()<.5?-1:1,tide);}}
+ if(ticks%12===0)measure();if(ticks%12===0||((pointer.down||pointer.right)&&ticks%3===0))updateUI();}
+
+// ================= rendering =================
+const cv=$('game'),dctx=cv.getContext('2d',{alpha:false}),stage=$('stage');
+const off=document.createElement('canvas');off.width=W;off.height=H+TOP;
+const octx=off.getContext('2d'),img=octx.createImageData(W,H+TOP),bigPix=new Uint32Array(img.data.buffer),pixels=bigPix.subarray(TOP*W);
+const MINEC=[rgb(192,203,220),rgb(58,68,102),rgb(228,59,68),rgb(162,38,51),rgb(139,155,180),rgb(254,231,97),rgb(90,105,136)],BUB=rgb(225,250,255),BUB2=rgb(150,225,240);
+const GORE=rgb(150,12,22),GOBC={g:rgb(126,201,84),G:rgb(52,120,56),e:rgb(255,236,120),b:rgb(120,80,52)};
+const GOB_SPR={walk:[['.gg.','.gge','GbbG','.bb.','.G.G'],['.gg.','.gge','GbbG','.bb.','G..G']],climb:[['Ggg.','.gge','.bbG','Gbb.','.G..'],['.gg.','Ggge','Gbb.','.bbG','..G.']],throw:[['.ggG','.gge','Gbb.','.bb.','.G.G'],['.gg.','.ggeG','GbbG','.bb.','.G.G']]};
+const INK=rgb(24,20,37),WHITE=rgb(255,246,211),YEL=rgb(254,231,97),CORAL=rgb(228,59,68),CYAN=rgb(44,232,245),OKC=rgb(99,199,77),FOAM=rgb(240,252,246),FOAM2=rgb(176,232,224);
+function px(x,y,c){x|=0;y|=0;if(x>=0&&x<W&&y>=-TOP&&y<H)bigPix[(y+TOP)*W+x]=c;}
+function bl(i,c,t){const a=pixels[i];pixels[i]=rgb((a&255)+((c&255)-(a&255))*t,((a>>8)&255)+(((c>>8)&255)-((a>>8)&255))*t,((a>>16)&255)+(((c>>16)&255)-((a>>16)&255))*t);}
+const FONT={A:'.#. #.# ### #.# #.#',B:'##. #.# ##. #.# ##.',C:'.## #.. #.. #.. .##',D:'##. #.# #.# #.# ##.',E:'### #.. ##. #.. ###',F:'### #.. ##. #.. #..',G:'.## #.. #.# #.# .##',H:'#.# #.# ### #.# #.#',I:'### .#. .#. .#. ###',K:'#.# #.# ##. #.# #.#',L:'#.. #.. #.. #.. ###',M:'#.# ### ### #.# #.#',N:'##. #.# #.# #.# #.#',O:'.#. #.# #.# #.# .#.',P:'##. #.# ##. #.. #..',R:'##. #.# ##. #.# #.#',S:'.## #.. .#. ..# ##.',T:'### .#. .#. .#. .#.',U:'#.# #.# #.# #.# ###',V:'#.# #.# #.# #.# .#.',W:'#.# #.# ### ### #.#',X:'#.# #.# .#. #.# #.#',Y:'#.# #.# .#. .#. .#.',
+ 0:'### #.# #.# #.# ###',1:'.#. ##. .#. .#. ###',2:'##. ..# .#. #.. ###',3:'##. ..# .#. ..# ##.',4:'#.# #.# ### ..# ..#',5:'### #.. ##. ..# ##.',6:'.## #.. ### #.# ###',7:'### ..# .#. .#. .#.',8:'### #.# ### #.# ###',9:'### #.# ### ..# ##.','+':'... .#. ### .#. ...','-':'... ... ### ... ...','.':'... ... ... ... .#.','!':'.#. .#. .#. ... .#.',"'":'.#. .#. ... ... ...',' ':'... ... ... ... ...'};
+for(const k in FONT)FONT[k]=FONT[k].replace(/ /g,'');
+const SHIP_HULL=['kLLLLLLLLLLLLLLk','kllllllllllllllk','.klllDllllDllllk.','..kkkkkkkkkkkk..'],SHIPC={k:rgb(58,36,30),L:rgb(176,112,70),l:rgb(140,86,52),D:rgb(254,231,97),r:rgb(120,80,52),m:rgb(160,170,186),M:rgb(100,110,128),s:rgb(52,120,56),S:rgb(126,201,84),w:rgb(240,240,230)};
+function blend3(c){return rgb(Math.min(255,(c&255)+90),Math.min(255,((c>>8)&255)+90),Math.min(255,((c>>16)&255)+90));}
+const WOODC=rgb(120,80,52),WOODL=rgb(168,116,72),ROCKC=rgb(78,74,88),ROCKL=rgb(150,146,158);
+function line(x0,y0,x1,y1,c){const n=Math.max(1,Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))));for(let k=0;k<=n;k++)px(Math.round(x0+(x1-x0)*k/n),Math.round(y0+(y1-y0)*k/n),c);}
+function gobSprite(x,y,set,dir,clipY){const spr=set[(frame>>3)&1];for(let r=0;r<5;r++){const yy=y-4+r;if(clipY!==undefined&&yy>=clipY)continue;const row=spr[r];for(let c=0;c<row.length;c++){const ch=row[c];if(ch!=='.')px(dir>0?x-1+c:x+1-c,yy,GOBC[ch]);}}}
+function drawVillageExtras(){if(!village.alive)return;const cx=CASTLE.cx,ry=roofY(),ph=frame*.25;
+ // goblin war flag on the onion dome
+ const fx=CASTLE.flagX,fy=CASTLE.flagY;for(let k=0;k<4;k++)px(fx,fy-k,SHIPC.k);
+ for(let c=1;c<=6;c++){const off=Math.round(Math.sin(ph-c*.9)*Math.min(1.5,c*.3));for(let r=0;r<4;r++)px(fx+c,fy-7+r+off,r===1||r===2?SHIPC.S:SHIPC.s);}px(fx+3,fy-6+Math.round(Math.sin(ph-2.7)*.9),SHIPC.w);
+ for(const t of trebs){const ry=t.ry,g=t.g;
+ // ladder up out of the hatch
+ const hx=t.hx;for(let y=ry-7;y<ry;y++){px(hx-1,y,WOODC);px(hx+1,y,WOODC);if(y%2===0)px(hx,y,WOODL);}
+ // the trebuchet: an A-frame, a long throwing arm with a sling, a heavy counterweight
+ const tx=t.x,ty=ry-11,ca=Math.cos(t.ang),sa=Math.sin(t.ang);
+ line(tx-6,ry-1,tx+6,ry-1,WOODC);line(tx-5,ry-1,tx,ty,WOODL);line(tx+5,ry-1,tx,ty,WOODL);line(tx-3,ry-6,tx+3,ry-6,WOODC);
+ const ax=tx+ca*13,ay=ty-sa*13,bx=tx-ca*5,by=ty+sa*5;line(bx,by,ax,ay,WOODL);
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)px(Math.round(bx)+dx,Math.round(by)+dy+1,ROCKC);
+ px(tx,ty,SHIPC.M);
+ if(t.state!=='reset'||t.ang<0){const sx2=ax+(t.state==='fire'?-ca*3:0),sy2=Math.min(ry-1,ay+4);line(ax,ay,sx2,sy2,SHIPC.w);if(t.state!=='reset')px(Math.round(sx2),Math.round(sy2),ROCKL);}
+ // the gunner, or the replacement climbing out of the hatch
+ if(g.state==='man')gobSprite(g.x,g.y,t.state==='load'?GOB_SPR.walk:GOB_SPR.throw,-1);
+ else if(g.state==='climb')gobSprite(g.x,g.y,GOB_SPR.climb,-1,ry);
+ else if(g.state==='walk')gobSprite(g.x,g.y,GOB_SPR.walk,-1);}
+ // the wave machine: a paddle wheel on a pylon out at sea, cranked by a goblin
+ const wx=HOME+26;let wy=surfaceAt(wx);if(wy<0)wy=tideAt(tideT).y;
+ for(let y=wy-12;y<floor[wx];y++){px(wx-4,y,WOODC);px(wx+4,y,WOODC);if(y%6===0)line(wx-4,y,wx+4,y,WOODL);}
+ line(wx-6,wy-12,wx+6,wy-12,WOODL);
+ const ang=waveGob.state==='man'?wavePh*2:0;for(let k=0;k<6;k++){const a=ang+k*TAU/6;for(let r=1;r<=7;r++)px(Math.round(wx+Math.cos(a)*r),Math.round(wy+Math.sin(a)*r),r>5?SHIPC.k:SHIPC.m);}
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)px(wx+dx,wy+dy,SHIPC.M);
+ if(waveGob.state==='man')gobSprite(waveGob.x,waveGob.y,GOB_SPR.throw,-1);
+ else if(waveGob.state==='climb')gobSprite(waveGob.x,waveGob.y,GOB_SPR.climb,-1);
+ else if(waveGob.state==='swim'){gobSprite(waveGob.x,waveGob.y,GOB_SPR.walk,-1);for(let dx=-2;dx<=2;dx++)px(waveGob.x+dx,waveGob.y-1,dx&1?rgb(255,120,150):rgb(255,166,60));}
+ // border post of goblin land
+ const bx2=village.zone;let by2=0;while(by2<H-1&&!solid(mat[index(bx2,by2)]))by2++;for(let k=1;k<=12;k++)px(bx2,by2-k,SHIPC.k);for(let r=0;r<3;r++)for(let c=1;c<=4;c++)px(bx2-c,by2-12+r,r===1?SHIPC.S:SHIPC.s);px(bx2-2,by2-11,SHIPC.w);
+}
+function drawRocks(){for(const p of pebbles)if(mat[index(p.x,p.y)]===AIR||mat[index(p.x,p.y)]===WATER){px(p.x,p.y,ROCKC);if(p.x+1<W&&mat[index(p.x+1,p.y)]===AIR)px(p.x+1,p.y,ROCKL);}
+ for(const f of rocks){for(let k=0;k<f.trail.length;k+=2)px(Math.round(f.trail[k]),Math.round(f.trail[k+1]),rgb(196,190,200));px(Math.round(f.x),Math.round(f.y),ROCKC);}}
+function drawShip(sh){const bob=sh.state==='sail'?Math.round(Math.sin(frame*.08+sh.x*.1)*.6):0,y=Math.round(sh.y)+bob,x0=Math.round(sh.x)-8;
+ const P=(x,yy,c)=>px(x,yy,SHIPC[c]);
+ for(let r=0;r<4;r++){const row=SHIP_HULL[r];for(let c=0;c<row.length&&c<16;c++)if(row[c]!=='.')P(x0+c,y-3+r,row[c]);}
+ for(let k=1;k<=6;k++)P(x0-k,y-2,'r');for(let r=-3;r<=-1;r++){P(x0-7,y+r,'m');P(x0-8,y+r,'M');}            // battering ram
+ for(let k=4;k<=13;k++)P(x0+9,y-k,'k');                                                                     // mast and sail
+ for(let r=0;r<6;r++)for(let c=0;c<6;c++){const sway=Math.round(Math.sin(frame*.1+r*.5)*.6);P(x0+10+c+(c>2?sway:0),y-12+r,(r===2||r===3)?'S':'s');}
+ P(x0+12,y-10,'w');P(x0+13,y-10,'w');P(x0+12,y-9,'k');                                                        // goblin skull on the sail
+ for(let k=0;k<3;k++){if(!sh.slots[k])continue;const gx=x0+3+k*4,spr=GOB_SPR.walk[((frame>>3)+k)&1];for(let r=0;r<5;r++){const row=spr[r];for(let c=0;c<row.length;c++){const ch=row[c];if(ch!=='.')px(gx+1-c,y-8+r,GOBC[ch]);}}}
+}
+function render(){if(bgKey!==cam.w+'|'+cam.pan)drawBG(cam.w);bigPix.set(bgBig);const tide=tideAt(tideT);const rx0=Math.max(0,Math.floor(camL())-1),rx1=Math.min(W,Math.ceil(camL()+cam.w)+2);
+ for(let y=0;y<H;y++)for(let x=rx0;x<rx1;x++){let i=index(x,y),m=mat[i],s=shade[i];
+  if(m===AIR&&tunnel[i]){const v=(s&7)-3;pixels[i]=rgb(78+v,56+v,42+v);continue;}
+  if(m===GROUND){let depth=y-floor[x];let band=depth<2?0:depth<8?1:depth<19?2:3;let v=s-8;pixels[i]=band===0?rgb(227+v,190+v,131+v):band===1?rgb(211+v,169+v,112+v):band===2?rgb(185+v,140+v,94+v):rgb(154+v,113+v,80+v);if(depth>8&&(depth+((x/7)|0))%17===0)pixels[i]=rgb(174+v,132+v,91+v);if(pore[i]>35){let f=pore[i]/255;let col=pixels[i];pixels[i]=rgb((col&255)-48*f,((col>>>8)&255)-32*f,((col>>>16)&255)-5*f);}if(blood[i])bl(i,GORE,Math.min(.9,blood[i]/240));}
+  else if(m===SAND){let w=wet[i],c=pack[i],f=clamp((w-130)/125,0,1),v=s-7;let exposed=y===0||mat[i-W]===AIR;let light=exposed?9:0;const dr=clamp((80-w)/60,0,1);pixels[i]=rgb(230-52*f+v+light+12*dr,180-58*f+v+light+30*dr,111-38*f+v+light+48*dr);if(c>215&&s<2)pixels[i]=rgb(241-40*f,199-40*f,130-30*f);if(blood[i])bl(i,GORE,Math.min(.9,blood[i]/240));}
+  else if(m===WATER){let surf=y===0||mat[i-W]!==WATER,depth=Math.max(0,y-tide.y);let v=s-5;let wave=(x*7+y*3+Math.floor(elapsed*10))%41;pixels[i]=surf?rgb(151+v,222+v,217+v):rgb(56+v-depth*.25,153+v-depth*.43,175+v-depth*.22);if(surf&&wave<7)pixels[i]=rgb(222,244,229);else if(!surf&&wave===0)pixels[i]=rgb(87,185,193);if(mom[i]>4)pixels[i]=surf?FOAM:FOAM2;}
+  else if(m===WOOD){pixels[i]=s<2?rgb(245,189,112):s<4?rgb(185,116,63):rgb(206,144,79);if(y>0&&mat[i-W]!==WOOD)pixels[i]=rgb(239,181,103);if(y+1<H&&mat[i+W]!==WOOD)pixels[i]=rgb(141,85,47);if(blood[i])bl(i,GORE,Math.min(.9,blood[i]/240));}
+  else if(m===GOB){let c;const mortar=y%4===0||(x+((y>>2)&1)*3)%6===0;if(s===2)c=((frame>>4)+x*7+y)%9===0?rgb(255,170,60):(y&1)?rgb(255,214,110):rgb(254,231,140);else if(s===3)c=(x+y)&1?rgb(170,44,40):rgb(140,30,32);else if(s===4)c=rgb(104,150,82);else if(s===5)c=y%2?rgb(214,118,64):rgb(178,86,50);else if(s===6)c=[rgb(116,170,170),rgb(150,130,190),rgb(196,150,190),rgb(120,190,160)][((x+y*2)>>1)&3];else if(s===7)c=rgb(36,30,50);else if(s===8)c=WOODC;else if(s===9)c=(x&1)?rgb(168,172,196):rgb(150,154,182);else if(s===1)c=mortar?rgb(68,70,98):(x*3+y)%11===0?rgb(102,96,130):rgb(88,90,120);else c=mortar?rgb(98,102,132):(x*3+y)%11===0?rgb(150,140,170):rgb(130,136,164);if(village.alive&&frame-village.lastHit<10)c=blend3(c);pixels[i]=c;}
+  else if(m===MINE){let c=MINEC[s]||MINEC[4];if(s===5&&(frame>>4)&1&&mines.some(q=>(q.drown||q.attacked)&&artAt(q,x,y)))c=MINEC[2];pixels[i]=c;}
+  else if(m===BUCKET){pixels[i]=s<2?rgb(248,160,121):rgb(207,93,78);if(y>0&&mat[i-W]!==BUCKET)pixels[i]=rgb(255,186,142);if(y+1<H&&mat[i+W]!==BUCKET)pixels[i]=rgb(144,59,57);if(blood[i])bl(i,GORE,Math.min(.9,blood[i]/240));}}
+ const cw=cam.w,ch=cw*9/16,L=camL(),vx=Math.max(0,Math.floor(L)),vy=Math.max(0,Math.floor(camT()));
+ // oxygen bubbles from a drowning mine
+ if(frame%3===0)for(const m of mines)if(m.drown)bubbles.push({x:m.x+(rnd()-.5)*5,y:m.y-8,v:.18+rnd()*.2,ph:rnd()*TAU,big:rnd()<.35});
+ for(let k=bubbles.length-1;k>=0;k--){const b=bubbles[k];if(!paused)b.y-=b.v;const bx=Math.round(b.x+Math.sin(b.ph+b.y*.4)*.8),by=Math.round(b.y);
+  if(by<1||bx<1||bx>=W-1){bubbles.splice(k,1);continue;}
+  if(mat[index(bx,by)]!==WATER){if(!paused)b.out=(b.out||0)+1;if(b.out>8||solid(mat[index(bx,by)])){bubbles.splice(k,1);continue;}}
+  if(b.big){px(bx-1,by,BUB2);px(bx+1,by,BUB2);px(bx,by-1,BUB);px(bx,by+1,BUB2);}else px(bx,by,BUB);}
+ if(bubbles.length>80)bubbles.splice(0,bubbles.length-80);
+ // goblins, flung grains and blood droplets
+ for(const g of goblins){const set=g.mode==='climb'||g.mode==='jump'?GOB_SPR.climb:g.mode==='attack'?GOB_SPR.throw:GOB_SPR.walk,spr=set[(frame>>(g.mode==='attack'?2:3))&1];
+  for(let r=0;r<5;r++){const row=spr[r];for(let c=0;c<row.length;c++){const ch=row[c];if(ch==='.')continue;const xx=g.dir>0?g.x-1+c:g.x+1-c;px(xx,g.y-4+r,GOBC[ch]);}}
+  if(g.mode==='swim')for(let c=-2;c<=3;c++){px(g.x+c,g.y-1,(c===-2||c===3)?rgb(247,118,34):(c&1)?rgb(255,255,255):rgb(246,117,122));if(c===-2||c===3)px(g.x+c,g.y-2,rgb(247,118,34));}}   // floaty ring
+ for(const f of flying)px(Math.round(f.x),Math.round(f.y),rgb(232,196,134));
+ for(const sh of ships)drawShip(sh);
+ drawVillageExtras();drawRocks();drawDiggers();
+ for(const o of objects)if(o.kind==='boat'){const ca=Math.cos(o.a),sa=Math.sin(o.a);for(const [dx,dy] of o.s){const lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca;if(lx<-8.6)px(o.x+dx,o.y+dy,lx<-11.6&&(Math.round(ly)!==-1||lx<-14.5)?SHIPC.M:SHIPC.m);}}
+ for(const o of objects)if(o.kind==='boat'&&Math.abs(Math.sin(o.a))<.5){const up=Math.cos(o.a)>0?1:-1;if(up>0){let top=1e9;for(const [dx,dy] of o.s)if(dx===1)top=Math.min(top,o.y+dy);for(let k=1;k<=9;k++)px(o.x+1,top-k,SHIPC.k);for(let r=0;r<5;r++)for(let c=0;c<5;c++)px(o.x+2+c,top-9+r,SHIPC[(r===2)?'S':'s']);}}
+ for(const f of rain){const x=Math.round(f.x),y=Math.round(f.y);px(x,y,rgb(170,220,240));px(x+1,y-2,rgb(130,190,220));}
+ // cosmetic flag on the highest board, flapping in the wind
+ {const fb=flagId&&ticks-flagT>=300?objects.find(o=>o.id===flagId):null;
+  if(fb){let top=1e9;for(const [dx,dy] of fb.s)if(dx===0)top=Math.min(top,fb.y+dy);if(top===1e9)top=fb.y-2;const bx=fb.x,base=top-1;
+   for(let k=0;k<9;k++)px(bx,base-k,rgb(92,64,51));px(bx,base-9,rgb(254,231,97));
+   const wind=Math.sin(elapsed*.23)+.35*Math.sin(elapsed*1.3),dir=wind>=0?1:-1,droop=Math.abs(wind)<.35,ph=frame*.28;
+   for(let c=1;c<=6;c++){const off=Math.round(Math.sin(ph-c*.9)*Math.min(1.5,c*.3))+(droop?Math.round(c*.6):0);
+    for(let r=0;r<3;r++)px(bx+dir*c,base-8+r+off,r===0?rgb(244,72,64):r===1?rgb(214,36,44):rgb(150,20,30));}}}
+ for(const f of gore)px(Math.round(f.x),Math.round(f.y),f.gib?rgb(90,170,70):rgb(196,18,30));
+ // height marker (label is drawn on screen below)
+ if(height>0&&peakX>=0)for(let dx=-5;dx<=5;dx++)px(peakX+dx,peakY-1,WHITE);
+ // cursor, ghosts and grab feedback
+ if(pointer.inside){const x=pointer.x,y=pointer.y;
+  if(grabbed){const o=grabbed.o,c=Math.cos(o.a),s=Math.sin(o.a),gx=o.fx+grabbed.lx*c-grabbed.ly*s,gy=o.fy+grabbed.lx*s+grabbed.ly*c,n=Math.max(1,Math.ceil(Math.hypot(x-gx,y-gy)));for(let k=0;k<=n;k++)if(k%2===0)px(gx+(x-gx)*k/n,gy+(y-gy)*k/n,WHITE);for(let a=-2;a<=2;a++){px(gx+a,gy-2,WHITE);px(gx+a,gy+2,WHITE);px(gx-2,gy+a,WHITE);px(gx+2,gy+a,WHITE);}}
+  else if(!pointer.right&&tool==='grab'&&carry>=0){const self=mines[carry],my=mineDrop(x,y,self),ok=my>=0&&mineOk(x,my);if(ok)for(let r=0;r<8;r++)for(let c=0;c<9;c++){if(MINE_ART[r][c]==='.')continue;const xx=x-4+c,yy=my-7+r;bl(index(xx,yy),OKC,.55);}for(let k=-2;k<=2;k++){px(x+k,y,ok?WHITE:CORAL);px(x,y+k,ok?WHITE:CORAL);}}
+  else if(tool==='grab'&&!pointer.right){const mk=nearestMine(x,y,7);if(mk>=0){const m=mines[mk];for(let r=0;r<8;r++)for(let c=0;c<9;c++)if(MINE_ART[r][c]!=='.')bl(index(m.x-4+c,m.y-7+r),WHITE,(frame>>3)&1?.5:.3);}const o=mk>=0?null:findObject(x,y);if(o)for(const [dx,dy] of o.s){const xx=o.x+dx,yy=o.y+dy;if(xx>=0&&xx<W&&yy>=0&&yy<H)bl(index(xx,yy),WHITE,(frame>>3)&1?.5:.3);}for(let k=-2;k<=2;k++){px(x+k,y,k?WHITE:INK);px(x,y+k,k?WHITE:INK);}}
+  else if(!pointer.right&&(tool==='board'||tool==='bucket')){const s=shapes[tool][rotation*(ANGLES/4)],ok=inv[tool]>0&&fits(s,x,y);for(const [dx,dy] of s){const xx=x+dx,yy=y+dy;if(xx>=0&&xx<W&&yy>=0&&yy<H)bl(index(xx,yy),ok?OKC:CORAL,.55);}px(x,y,WHITE);}
+  else{const r=radius,col=tool==='dig'||pointer.right?rgb(255,206,156):tool==='sponge'?rgb(254,231,97):WHITE,n=Math.max(12,Math.round(r*8));for(let k=0;k<n;k++){const a=k/n*TAU;px(Math.round(x+Math.cos(a)*r),Math.round(y+Math.sin(a)*r),((k+(frame>>2))&3)<2?col:INK);}px(x,y,col);}}
+ octx.putImageData(img,0,0);
+ const dpr=window.devicePixelRatio||1,ox=shakeAmp>.05?Math.round((rnd()*2-1)*shakeAmp*dpr):0,oy=shakeAmp>.05?Math.round((rnd()*2-1)*shakeAmp*dpr):0;shakeAmp*=.8;
+ if(ox||oy){dctx.setTransform(1,0,0,1,0,0);dctx.fillStyle='#181425';dctx.fillRect(0,0,cv.width,cv.height);}
+ dctx.setTransform(1,0,0,1,ox,oy);
+ dctx.imageSmoothingEnabled=false;dctx.drawImage(off,L,TOP+camT(),cw,ch,0,0,cv.width,cv.height);
+ // screen-space overlays keep a constant size at every zoom
+ const SW=cv.width,SH=cv.height,u=Math.max(2,Math.round(SH/230)),sy=wy=>Math.round((wy-camT())/ch*SH),sx=wx=>Math.round((wx-L)/cw*SW);
+ const plate='rgba(24,20,37,.72)',lh=Math.max(2,Math.round(u*.6));
+ if(rainT>0||rain.length){dctx.fillStyle=`rgba(40,58,90,${Math.min(.22,(rainT+rain.length*.2)/400)})`;dctx.fillRect(0,0,SW,SH);}
+ const cy=sy(ceilY());
+ if(cy>0){dctx.fillStyle='rgba(24,20,37,.2)';dctx.fillRect(0,0,SW,cy);}
+ dctx.fillStyle='#fee761';for(let x=0;x<SW;x+=6*u)dctx.fillRect(x,cy-(lh>>1),3*u,lh);
+ {const t=level<VIEWS.length-1?`SKY LIMIT ${limitM()}M`:'TOP OF THE SKY';textS(t,Math.round(SW*.3),cy>10*u?cy-8*u:cy+3*u,'#fee761',u,plate);}
+ const rxw=Math.min(W-1,vx+1),base=floor[rxw];
+ for(let m=0;m<=40;m+=2){const yy=sy(base-m*5);if(yy<2*u||yy<cy+4*u)break;dctx.fillStyle='#fff6d3';dctx.fillRect(0,yy-(lh>>1),(m%4===0?3:2)*u,lh);if(m%4===0&&m>0)textS(m+'M',4*u,yy-2*u,'#fff6d3',u,plate);}
+ for(const mine of mines)if(mine.drown||mine.attacked){const t=mine.drown?"I CAN'T BREATHE!":'HELP! GOBLINS!',tw=t.length*4*u-u,ax=sx(mine.x),ay=sy(mine.y-8)-2*u+Math.round(Math.sin(frame/9)*u),bx=clamp(ax-tw/2,4*u,SW-tw-4*u),by=Math.max(4*u,ay-16*u);
+  dctx.fillStyle='#181425';dctx.fillRect(bx-3*u,by-3*u,tw+6*u,11*u);dctx.fillStyle='#ffffff';dctx.fillRect(bx-2*u,by-2*u,tw+4*u,9*u);
+  const tx=clamp(ax,bx,bx+tw-2*u);for(let k=0;k<3;k++){dctx.fillStyle='#181425';dctx.fillRect(tx-u,by+7*u+k*2*u,(4-k)*u+2*u,2*u);dctx.fillStyle='#ffffff';if(k<2)dctx.fillRect(tx,by+6*u+k*2*u,(3-k)*u,2*u);}
+  textS(t,bx,by,'#181425',u);}
+ if(village.alive){const t='GOBLIN CASTLE',tw=t.length*4*u-u,cx=sx(CASTLE.cx-60)-tw/2,ty=sy(CASTLE.base-CASTLE.tall+6)-10*u,bx=clamp(cx-tw/2,4*u,SW-tw-4*u);
+  if(ty>-6*u){textS(t,bx,ty,'#7ed957',u,plate);dctx.fillStyle='#181425';dctx.fillRect(bx-u,ty+7*u,tw+2*u,4*u);dctx.fillStyle=village.hp>village.max*.4?'#63c74d':'#e43b44';dctx.fillRect(bx,ty+8*u,Math.round(tw*village.hp/village.max),2*u);}
+  const gx=sx(village.zone);if(gx>0&&gx<SW)textS('GOBLIN LAND',gx+2*u,sy(floor[village.zone])-22*u,'#7ed957',u,plate);}
+ if(height>0&&peakX>=0){const lbl=height.toFixed(1)+'M',w=lbl.length*4*u;textS(lbl,clamp(sx(peakX)-w/2,14*u,SW-w-u),Math.max(u,sy(peakY-2)-9*u),'#fff6d3',u,plate);}
+ dctx.setTransform(1,0,0,1,0,0);
+ drawArrow(SW,SH,u);
+}
+function drawArrow(SW,SH,u){arrowRect=null;if(!spotted||cam.pan!==cam.panT||cam.z>=VIEWS.length)return;
+ const right=cam.panT===0,t=right?(village.alive?'ENEMY SPOTTED':'GOBLIN BEACH'):'HOME',tw=t.length*4*u-u,bw=Math.max(tw,18*u)+8*u,bh=26*u,x=right?SW-bw-6*u:6*u,y=Math.round(SH*.13);
+ const blink=right&&village.alive&&(frame>>4)&1,hot=pointer.inside&&pointer.cx>=x&&pointer.cx<=x+bw&&pointer.cy>=y&&pointer.cy<=y+bh;
+ dctx.fillStyle='#181425';dctx.fillRect(x-u,y-u,bw+2*u,bh+2*u);dctx.fillStyle=hot?'#3a4466':right&&village.alive?'#a22633':'#262b44';dctx.fillRect(x,y,bw,bh);
+ textS(t,x+(bw-tw)/2,y+4*u,blink?'#ffffff':'#fee761',u);
+ const ac=blink?'#fee761':'#ffffff',mx=x+bw/2,my=y+17*u,d=right?1:-1;dctx.fillStyle=ac;dctx.fillRect(Math.round(mx-6*u),my-u,12*u,3*u);
+ for(let k=0;k<5;k++)dctx.fillRect(Math.round(mx+d*(6+k)*u-(d<0?u:0)),my-u-(4-k)*u,u,(3+2*(4-k))*u);
+ if(hoverT>0){dctx.fillStyle='#63c74d';dctx.fillRect(x,y+bh-2*u,Math.round(bw*hoverT/40),2*u);}
+ arrowRect={x,y,w:bw,h:bh};}
+function textS(str,x,y,col,u,plate){str=String(str).toUpperCase();x=Math.round(x);y=Math.round(y);const w=str.length*4*u-u;
+ if(plate){dctx.fillStyle=plate;dctx.fillRect(x-u,y-u,w+2*u,7*u);}
+ dctx.fillStyle=col;let cx=x;for(const ch of str){const g=FONT[ch];if(g)for(let r=0;r<5;r++)for(let c=0;c<3;c++)if(g[r*3+c]==='#')dctx.fillRect(cx+c*u,y+r*u,u,u);cx+=4*u;}}
+
+// ================= UI =================
+const PAL={s:'#ead4aa',S:'#c28569',k:'#733e39',r:'#e43b44',R:'#a22633',b:'#0099db',B:'#124e89',w:'#ffffff',l:'#e4a672',L:'#b86f50',D:'#733e39',n:'#c0cbdc',N:'#8b9bb4',y:'#fee761',o:'#feae34',c:'#2ce8f5',h:'#f5cf95',H:'#916b49'};
+const ICONS={
+ sand:['............','....s.......','......s.....','...s........','.....s..s...','............','.....ss.....','....ssss....','...sssSss...','..ssSsssss..','.ssssssSsss.','SSSSSSSSSSSS'],
+ pack:['.....kk.....','.....kk.....','.....kk.....','.....kk.....','.....kk.....','.....kk.....','..nnnnnnnn..','.nNNNNNNNNn.','.nnnnnnnnnn.','............','ssssssssssss','SSSSSSSSSSSS'],
+ shovel:['..........kk','.........kk.','........kk..','.......kk...','......kk....','..nnnkk.....','.nnnnn......','nnnnnn......','nNnnn.......','nNnn........','.nn.........','............'],
+ board:['............','............','............','............','llllllllllll','lnllllllllnl','LLLLLLLLLLLL','LLDLLLLLLDLL','DDDDDDDDDDDD','............','............','............'],
+ bucket:['............','...kkkkkk...','..k......k..','.RRRRRRRRRR.','.RrrrrrrrrR.','..rrrrrrrr..','..wwwwwwww..','..rrrrrrrr..','..rrrrrrrr..','...rrrrrr...','...RRRRRR...','............'],
+ grab:['....hh......','...hHhh.hh..','...hHhhhHh..','.hhhHhHhHh..','.hHhHhHhHh..','.hHhhhhhhh..','..hhhhhhhh..','..hhhhhhhh..','...hhhhhh...','...hhhhhh...','............','............'],
+ sponge:['............','............','.yyyyyyyyyy.','.yoyyyyoyyy.','.yyyyoyyyyy.','.yyoyyyyyoy.','.yyyyyyoyyy.','.yoyyyoyyyy.','.yyyyyyyyyy.','.oooooooooo.','............','............'],
+ mine:['....nnn.....','....nkn.....','..rrrrrrr...','.rrRrrrRrr..','..NNNNNNN...','..NyNNNyN...','..NNNkNNN...','..NNNkNNN...','ssssssssssss','SSSSSSSSSSSS','............','............'],
+ tower:['.....rr.....','.....rrr....','.....r......','.....s......','....sss.....','...sSsSs....','...sssss....','..sssssss...','..sSsSsSs...','.sssssssss..','sssssssssss.','SSSSSSSSSSSS'],
+ wave:['............','............','....bbb.....','...bwwbb....','..bw...bb...','..b.....bb.b','.bb......bbb','bbbbbbbbbbbb','BBBBBBBBBBBB','BBBBBBBBBBBB','............','............'],
+ crate:['............','.LLLLLLLLLL.','.LllllllllL.','.LlDllllDlL.','.LllDllDllL.','.LlllDDlllL.','.LlllDDlllL.','.LllDllDllL.','.LlDllllDlL.','.LllllllllL.','.LLLLLLLLLL.','............'],
+ sky:['yyy.yyy.yyy.','............','.....cc.....','....cccc....','...cccccc...','.....cc.....','.....cc.....','.....cc.....','............','............','ssssssssssss','SSSSSSSSSSSS']
+};
+function paintIcon(c){const m=ICONS[c.dataset.icon];if(!m)return;c.width=12;c.height=12;const g=c.getContext('2d');m.forEach((row,y)=>{for(let x=0;x<12;x++){const ch=row[x];if(ch&&ch!=='.'){g.fillStyle=PAL[ch];g.fillRect(x,y,1,1);}}});}
+document.querySelectorAll('canvas[data-icon]').forEach(paintIcon);
+
+const help=$('help'),confirmM=$('confirm'),toasts=$('toasts');
+const modalOpen=()=>!help.hidden||!confirmM.hidden;
+function toast(msg,cls){for(const t of toasts.children)if(t.textContent===msg&&!t.classList.contains('out'))return;const d=document.createElement('div');d.className='toast '+(cls||'');d.textContent=msg;toasts.appendChild(d);while(toasts.children.length>3)toasts.firstChild.remove();setTimeout(()=>d.classList.add('out'),cls==='big'?3800:2800);setTimeout(()=>d.remove(),cls==='big'?4300:3300);}
+const hudCache={};
+function setT(id,v){v=String(v);if(hudCache[id]!==v){hudCache[id]=v;$(id).textContent=v;}}
+function setBar(id,f){const v=`calc((100% - 4px) * ${clamp(f,0,1).toFixed(3)})`;if(hudCache['b'+id]!==v){hudCache['b'+id]=v;$(id).style.width=v;}}
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function updateUI(){const t=tideAt(tideT);
+ setT('hNow',height.toFixed(1));setT('hBest',best.toFixed(1));
+ const goal=goals[goalIndex]??(28+(goalIndex-goals.length+1)*4);setT('goalTxt',`Goal ${goal}m`);setBar('goalBar',height/goal);
+ setT('limTxt',limitM());setT('limNext',level>=VIEWS.length-1?'max':`up at tide ${2*level+3}`);
+ {const a=mines.filter(m=>m.attacked).length,d=mines.filter(m=>m.drown).length,n=mines.length;setT('mineTag',a?`${a} mine${a>1?'s':''} attacked`:d?`${d} mine${d>1?'s':''} drowning`:`${n} mine${n>1?'s':''} on`);$('mineTag').style.background=a||d?'#a22633':'';}
+ redBag=Math.min(redBag,bag);setT('redTxt',redBag?`${redBag} red`:'');setT('sandTxt',bag);setT('sandCap','/'+bagCap);setBar('sandBar',bag/bagCap);
+ setT('driftTxt',Math.max(1,DRIFT_EVERY-waveCount));
+ setT('tideNum',t.cycle);setBar('tideBar',t.a);
+ setT('tideTxt',village.alive&&waveGob.state!=='man'&&t.incoming?'held: no goblin':`${t.incoming?'high':'low'} in ${mmss(Math.ceil(t.incoming?(.5-t.p)*TIDE_PERIOD:(1-t.p)*TIDE_PERIOD))}`);
+ setT('waveTxt',`Waves ${waveLevel+1}`);
+ setT('bSize',radius);setT('bMax',`max ${BRUSHES[brushMax]}`);
+ setT('zTxt',`${cam.z+1}/${level+1+(spotted?1:0)}`);
+ setT('bPause',paused?'Play':'Pause');$('pausecover').hidden=!paused;
+}
+function setTool(t){dropGrab();carry=-1;tool=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));updateUI();}
+function setBrush(d){bIdx=clamp(bIdx+d,0,brushMax);radius=BRUSHES[bIdx];updateUI();}
+let spinKey=0,spinHint=false;
+function rotate(){if(grabbed)grabbed.spinQ=(grabbed.spinQ||0)+Math.PI/2;}   // R: a quarter turn
+function zoomOut(){if(cam.z<level){cam.z++;cam.target=VIEWS[cam.z];if(cam.z===level&&!spotted)$('zOut').classList.remove('glow');}else if(spotted&&cam.z===level&&level===VIEWS.length-1){cam.z++;cam.target=OVW;$('zOut').classList.remove('glow');cam.panT=0;}else toast(level<VIEWS.length-1?`Zoomed out as far as you've unlocked. More sky at tide ${2*level+3}.`:'This is the whole beach.','warn');updateUI();}
+function togglePan(){if(!spotted)return;if(cam.panT===0){cam.panT=1;homeZ=Math.min(cam.z,level);cam.z=level;cam.target=PANW;}else{cam.panT=0;cam.z=homeZ;cam.target=VIEWS[cam.z];}hoverT=-50;updateUI();}
+function zoomIn(){if(cam.z>0){cam.z--;cam.target=viewW(cam.z);}updateUI();}
+function togglePause(){paused=!paused;pointer.down=pointer.right=false;dropGrab();updateUI();}
+function closeModals(){help.hidden=true;confirmM.hidden=true;}
+
+$('tools').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(b)setTool(b.dataset.tool);});
+$('bMinus').onclick=()=>setBrush(-1);$('bPlus').onclick=()=>setBrush(1);
+$('zOut').onclick=zoomOut;$('zIn').onclick=zoomIn;
+$('bPause').onclick=togglePause;
+$('bHelp').onclick=()=>{help.hidden=false;$('bStart').focus();};
+$('bStart').onclick=()=>{const first=!help.dataset.seen;help.dataset.seen='1';closeModals();if(first)setTimeout(()=>toast('Hold left click to trickle sand. Build high, the sea is coming.'),400);};
+$('bNew').onclick=()=>{confirmM.hidden=false;$('bKeep').focus();};
+$('bKeep').onclick=closeModals;
+$('bReset').onclick=()=>{closeModals();reset();toast('A fresh beach. The tide is out.','tide');};
+
+// ---- pointer input, mapped through the camera ----
+function pos(e){const r=cv.getBoundingClientRect();pointer.fxs=(e.clientX-r.left)/r.width;pointer.fys=(e.clientY-r.top)/r.height;pointer.cx=pointer.fxs*cv.width;pointer.cy=pointer.fys*cv.height;pointer.inside=true;toWorld();}
+const ptrHist=[];function toWorld(){const cw=cam.w,ch=cw*9/16,fx=clamp(pointer.fxs,0,.999),fy=clamp(pointer.fys,0,.999);pointer.x=clamp(Math.floor(camL()+fx*cw),0,W-1);pointer.y=clamp(Math.floor(camT()+fy*ch),0,H-1);ptrHist.push([pointer.x,pointer.y,performance.now()]);if(ptrHist.length>12)ptrHist.shift();}   // re-run every frame so a held item follows while the camera pans
+cv.addEventListener('pointermove',e=>{pos(e);pointer.spinR=grabbed&&(e.buttons&2)?1:0;});   // right button pressed while holding something: spin it
+cv.addEventListener('pointerenter',e=>pos(e));
+cv.addEventListener('pointerleave',()=>{if(!pointer.down&&!pointer.right)pointer.inside=false;});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();pos(e);pointer.px=pointer.x;pointer.py=pointer.y;
+ const ar=arrowRect;if(ar&&e.button===0&&pointer.cx>=ar.x&&pointer.cx<=ar.x+ar.w&&pointer.cy>=ar.y&&pointer.cy<=ar.y+ar.h){togglePan();return;}   // the enemy-spotted / home arrow
+ try{cv.setPointerCapture(e.pointerId)}catch(_){}
+ if(e.button===2){pointer.right=true;if(paused){brushAt(pointer.x,pointer.y,'dig');updateUI();}return}
+ if(e.button===0&&tool==='grab'&&!e.shiftKey&&mineGrab(pointer.x,pointer.y))return;
+ if(e.button===1||(e.button===0&&(e.shiftKey||tool==='grab'))){grabAt();return}
+ if(e.button!==0)return;
+ if(tool!=='dig'&&owner[index(pointer.x,pointer.y)]&&grabAt())return;
+ {pointer.down=true;if(tool==='sand')pour();else if(tool==='sponge')sponge();else brushAt(pointer.x,pointer.y,tool);updateUI();}});
+function release(e){if(e.button===2)pointer.right=false;else{pointer.down=false;dropGrab();}try{cv.releasePointerCapture(e.pointerId)}catch(_){}}
+cv.addEventListener('pointerup',release);
+cv.addEventListener('pointercancel',()=>{pointer.down=pointer.right=false;dropGrab();});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('blur',()=>{pointer.down=pointer.right=false;spinKey=0;dropGrab();});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(grabbed){grabbed.spinQ=(grabbed.spinQ||0)+(e.deltaY<0?-1:1)*Math.PI/12;return;}setBrush(e.deltaY<0?1:-1);},{passive:false});   // holding something: the wheel spins it 15 degrees a notch
+document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if((k==='q'&&spinKey<0)||(k==='e'&&spinKey>0))spinKey=0;});
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='escape'){closeModals();return}
+ if(modalOpen())return;
+ if(k.length===1&&k>='1'&&k<='4')setTool(TOOLS[+k-1]);
+ else if(k==='q'||k==='e')spinKey=k==='q'?-1:1;
+ else if(k==='r')rotate();
+ else if(e.code==='Space'){e.preventDefault();togglePause();}
+ else if(k==='['||k===',')setBrush(-1);
+ else if(k===']'||k==='.')setBrush(1);
+ else if(k==='='||k==='+'||k==='z')zoomOut();
+ else if(k==='-'||k==='_'||k==='x')zoomIn();
+ else if((e.key==='ArrowRight'&&cam.panT===0)||(e.key==='ArrowLeft'&&cam.panT===1)){e.preventDefault();togglePan();}
+});
+
+let fitW=0;
+function fit(){const r=stage.getBoundingClientRect();let w=r.width-40,h=r.height-40;if(w/h>16/9)w=h*16/9;w=Math.floor(Math.max(200,w));if(Math.abs(w-fitW)<3)return;fitW=w;h=w*9/16;const dpr=window.devicePixelRatio||1;cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+const ro=new ResizeObserver(fit);ro.observe(stage);
+
+function animate(now){if(!prevFrame)prevFrame=now;let dt=Math.min(.06,(now-prevFrame)/1000);prevFrame=now;
+ if(!paused&&!modalOpen()){acc+=dt;let steps=0;while(acc>=STEP&&steps<4){step();acc-=STEP;steps++}}
+ else{acc=0;if(paused&&!modalOpen()&&(pointer.down||pointer.right)){paint();updateUI();}
+  if(paused&&grabbed){let o=grabbed.o;let c=Math.cos(o.a),s=Math.sin(o.a);pose(o,o.fx+clamp(pointer.x-o.fx-grabbed.lx*c+grabbed.ly*s,-1,1),o.fy+clamp(pointer.y-o.fy-grabbed.lx*s-grabbed.ly*c,-1,1),o.a,true);}}
+ cam.w+=(cam.target-cam.w)*.12;if(Math.abs(cam.target-cam.w)<.05)cam.w=cam.target;
+ {const d=cam.panT-cam.pan,sp=.045*(1-Math.abs(.5-cam.pan));cam.pan=Math.abs(d)<.003?cam.panT:cam.pan+Math.sign(d)*Math.min(Math.abs(d),.006+sp);}   // smooth pan over the sea
+ if(pointer.fxs!==undefined&&pointer.inside)toWorld();
+ {const ar=arrowRect;if(grabbed&&ar&&cam.pan===cam.panT&&pointer.cx>=ar.x&&pointer.cx<=ar.x+ar.w&&pointer.cy>=ar.y&&pointer.cy<=ar.y+ar.h){if(++hoverT>=40)togglePan();}else if(hoverT>0||!grabbed)hoverT=Math.min(0,hoverT+1);}   // hold a carried item on the arrow to take it across
+ render();requestAnimationFrame(animate);}
+reset();fit();requestAnimationFrame(animate);
+window.__st={diggers,tunSegs,tunnel,spawnDigger,get floorArr(){return floor},trebs,camL,camT,get paused(){return paused},set paused(v){paused=v},get carry(){return carry},pebbles,keepOnScreen,get grabbed(){return grabbed},playerSand,treb,gunner,rocks,togglePan,CASTLE,roofY,get spotted(){return spotted},set spotted(v){spotted=v},get peakX(){return peakX},get frame(){return frame},render,get arrowRect(){return arrowRect},get bloodMade(){return bloodMade},village,buildVillage,hitVillage,shipToBoat,sinkIn,dropGrab,get shakeAmp(){return shakeAmp},grabAt,ships,spawnShip,rain,get redBag(){return redBag},get rainT(){return rainT},place:()=>place(),goblins,flying,gore,blood,spawnGoblin,get squished(){return squished},wet,mines,bubbles,placeMine,addMine,spawnDrift,get waveCount(){return waveCount},sponge,get bag(){return bag},get bagCap(){return bagCap},step,tideAt,inv,cam,mat,W,H,SAND,WATER,zoomOut,zoomIn,pour,brushAt,pointer,measure,get level(){return level},get height(){return height},get best(){return best},get elapsed(){return tideT},set elapsed(v){elapsed=tideT=v},get tideT(){return tideT},waveGob,get radius(){return radius},get objects(){return objects},setTool};
+}
+</script>
+</body>
+</html>
